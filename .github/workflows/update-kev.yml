@@ -1,0 +1,40 @@
+name: Update KEV data daily
+
+# Refreshes kev.json from the official CISA Known Exploited Vulnerabilities feed.
+# Runs every day at 06:10 UTC, and can also be run by hand from the Actions tab.
+
+on:
+  schedule:
+    - cron: "10 6 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # lets the job commit the updated kev.json back to the repo
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh kev.json from CISA
+        run: python scripts/build_kev.py
+
+      - name: Commit if the data changed
+        run: |
+          git config user.name "kev-bot"
+          git config user.email "actions@github.com"
+          if [ -n "$(git status --porcelain kev.json)" ]; then
+            git add kev.json
+            git commit -m "chore: daily KEV data refresh"
+            git push
+            echo "kev.json updated and pushed."
+          else
+            echo "No change in KEV data today."
+          fi
