@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FM Cybersecurity — Vulnerability Tracker</title>
+<meta name="claude:search" content="FM Cybersecurity is a friendly cyber-threat dashboard that tracks and ranks dangerous software vulnerabilities (CVEs) by a danger score. Each one is explained in plain words — what it is, what it affects, how attackers use it, how to protect yourself — with an easy everyday example. It has a dashboard, a ranked list, a 'trending today' view and a live CVE feed, with light/dark mode and English, Spanish and Norwegian. Looks like a modern security operations control panel." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  /* ============ THEME TOKENS ============ */
+  :root{
+    --bg:#f4f6fb; --panel:#ffffff; --panel-2:#f8fafc; --sidebar:#0e1526;
+    --sidebar-text:#c3cbe0; --sidebar-active:#1b2540;
+    --text:#0f172a; --muted:#64748b; --border:#e6e9f2; --border-strong:#d3d9e8;
+    --brand:#5b7cff; --brand-ink:#3b56c9;
+    --crit:#e11d48; --crit-bg:#fde7ec; --high:#f97316; --high-bg:#fdecdd;
+    --med:#eab308; --med-bg:#fbf3d6; --low:#2563eb; --low-bg:#e2ebfd;
+    --shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);
+    --radius:16px; --mono:"SF Mono",ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  html[data-theme="dark"]{
+    --bg:#070b16; --panel:#0e1424; --panel-2:#121a2d; --sidebar:#0a0f1d;
+    --sidebar-text:#9aa6c4; --sidebar-active:#18213a;
+    --text:#eaf0ff; --muted:#8793ad; --border:#1d2740; --border-strong:#263150;
+    --brand:#6e8bff; --brand-ink:#9db2ff;
+    --crit:#fb5a78; --crit-bg:#2a1220; --high:#ff9a4d; --high-bg:#2a1a0e;
+    --med:#f3cf4d; --med-bg:#272009; --low:#5b8bff; --low-bg:#111c33;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    transition:background .3s ease,color .3s ease;
+  }
+  a{color:inherit}
+  ::selection{background:var(--brand);color:#fff}
+  .page-head h1,.section-title,.stat .v,.drawer-head h2,.tcard h4,.lcard h3,.rcard h3{font-family:"Poppins","Inter",sans-serif}
+
+  /* ============ LAYOUT ============ */
+  .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+  .sidebar{
+    background:var(--sidebar);color:var(--sidebar-text);
+    display:flex;flex-direction:column;position:sticky;top:0;height:100vh;
+    padding:18px 14px;gap:6px;border-right:1px solid rgba(255,255,255,.04);
+  }
+  .brand{display:block;padding:4px 4px 16px}
+  .brandimg{width:100%;max-width:210px;height:auto;display:block;border-radius:8px}
+  .nav-label{color:#5a658a;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;padding:14px 10px 6px}
+  .nav a{
+    display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:10px;
+    color:var(--sidebar-text);text-decoration:none;font-size:13.5px;font-weight:500;
+    cursor:pointer;transition:background .15s,color .15s;position:relative;
+  }
+  .nav a svg{width:17px;height:17px;flex:none;opacity:.85}
+  .nav a:hover{background:rgba(255,255,255,.05);color:#fff}
+  .nav a.active{background:var(--sidebar-active);color:#fff}
+  .nav a.active::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
+  .nav a .pill{margin-left:auto;background:var(--crit);color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px}
+  .side-foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.05);display:flex;flex-direction:column;gap:8px}
+
+  /* ============ TOPBAR ============ */
+  .main{display:flex;flex-direction:column;min-width:0}
+  .topbar{
+    display:flex;align-items:center;gap:12px;padding:14px 26px;position:sticky;top:0;z-index:20;
+    background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .search{flex:1;max-width:460px;position:relative}
+  .search input{
+    width:100%;padding:9px 12px 9px 36px;border:1px solid var(--border-strong);border-radius:11px;
+    background:var(--panel);color:var(--text);font-size:13.5px;outline:none;transition:border .15s,box-shadow .15s;
+  }
+  .search input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:16px;height:16px;opacity:.5}
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .seg{display:flex;background:var(--panel);border:1px solid var(--border-strong);border-radius:10px;overflow:hidden}
+  .seg button{border:0;background:transparent;color:var(--muted);font-weight:600;font-size:12px;padding:7px 11px;cursor:pointer;transition:.15s}
+  .seg button.on{background:var(--brand);color:#fff}
+  .iconbtn{
+    width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--border-strong);
+    background:var(--panel);border-radius:10px;cursor:pointer;color:var(--text);transition:.15s;
+  }
+  .iconbtn:hover{border-color:var(--brand);color:var(--brand)}
+  .iconbtn svg{width:18px;height:18px}
+
+  /* ============ CONTENT ============ */
+  .content{padding:26px;max-width:1240px;width:100%;margin:0 auto}
+  .page-head{margin-bottom:20px}
+  .page-head h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
+  .page-head p{margin:5px 0 0;color:var(--muted);font-size:14px}
+  .hidden{display:none !important}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:22px}
+  @media(max-width:1050px){.stat-grid{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:620px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+  .stat{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow);
+    position:relative;overflow:hidden;transition:transform .15s,border-color .15s;
+  }
+  .stat:hover{transform:translateY(-2px)}
+  .stat .k{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;font-weight:600}
+  .stat .v{font-size:28px;font-weight:800;margin-top:7px;letter-spacing:-1px}
+  .stat .dot{width:8px;height:8px;border-radius:50%}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .section-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px;font-weight:700}
+  .section-title .chip{font-size:11px;font-weight:700;color:var(--brand-ink);background:color-mix(in srgb,var(--brand) 14%,transparent);padding:2px 9px;border-radius:999px}
+
+  /* trending strip */
+  .trend-wrap{margin-bottom:24px}
+  .trend{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+  .tcard{
+    background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--crit);
+    border-radius:14px;padding:15px 16px;box-shadow:var(--shadow);cursor:pointer;transition:transform .15s,box-shadow .15s;
+  }
+  .tcard:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(15,23,42,.12)}
+  .tcard .row1{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+  .tcard h4{margin:0;font-size:15px;font-weight:700}
+  .tcard .cve{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .tcard p{margin:6px 0 0;font-size:12.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  /* filters */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+  .fbtn{
+    border:1px solid var(--border-strong);background:var(--panel);color:var(--muted);font-weight:600;font-size:12.5px;
+    padding:7px 13px;border-radius:999px;cursor:pointer;transition:.15s;
+  }
+  .fbtn.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .fbtn.crit.on{background:var(--crit);border-color:var(--crit);color:#fff}
+  .fbtn.high.on{background:var(--high);border-color:var(--high);color:#fff}
+  .fbtn.med.on{background:var(--med);border-color:var(--med);color:#1a1a1a}
+  .fbtn.low.on{background:var(--low);border-color:var(--low);color:#fff}
+
+  /* table */
+  .tbl{width:100%;border-collapse:collapse;overflow:hidden;border-radius:var(--radius)}
+  .tbl thead th{
+    text-align:left;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);
+    font-weight:700;padding:13px 16px;border-bottom:1px solid var(--border);background:var(--panel-2);
+  }
+  .tbl tbody tr{border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+  .tbl tbody tr:last-child{border-bottom:0}
+  .tbl tbody tr:hover{background:var(--panel-2)}
+  .tbl td{padding:13px 16px;font-size:13.5px;vertical-align:middle}
+  .rank{font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+  .vname{font-weight:700}
+  .vcve{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+  .sev{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:11.5px;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .sev .d{width:7px;height:7px;border-radius:50%}
+  .sev.crit{color:var(--crit);background:var(--crit-bg)} .sev.crit .d{background:var(--crit)}
+  .sev.high{color:var(--high);background:var(--high-bg)} .sev.high .d{background:var(--high)}
+  .sev.med{color:#946c00;background:var(--med-bg)} .sev.med .d{background:var(--med)}
+  .sev.low{color:var(--low);background:var(--low-bg)} .sev.low .d{background:var(--low)}
+  html[data-theme="dark"] .sev.med{color:#f3cf4d}
+  .score{font-weight:800;font-variant-numeric:tabular-nums}
+  .kev{font-size:10px;font-weight:800;color:#fff;background:var(--crit);padding:2px 7px;border-radius:6px;letter-spacing:.3px}
+  .meter{width:74px;height:7px;border-radius:999px;background:var(--border);overflow:hidden;display:inline-block;vertical-align:middle}
+  .meter i{display:block;height:100%;border-radius:999px}
+
+  /* detail drawer */
+  .overlay{position:fixed;inset:0;background:rgba(5,9,20,.5);backdrop-filter:blur(2px);z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .drawer{
+    position:fixed;top:0;right:0;height:100vh;width:min(560px,94vw);background:var(--panel);z-index:70;
+    box-shadow:-20px 0 60px rgba(0,0,0,.35);transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.1,1);
+    display:flex;flex-direction:column;border-left:1px solid var(--border);
+  }
+  .drawer.show{transform:translateX(0)}
+  .drawer-head{padding:22px 24px 18px;border-bottom:1px solid var(--border)}
+  .drawer-head .close{position:absolute;top:18px;right:18px;cursor:pointer;color:var(--muted);width:32px;height:32px;display:grid;place-items:center;border-radius:8px}
+  .drawer-head .close:hover{background:var(--panel-2);color:var(--text)}
+  .drawer-head h2{margin:10px 0 4px;font-size:22px;font-weight:800;letter-spacing:-.4px;padding-right:30px}
+  .drawer-head .sub{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+  .drawer-body{padding:8px 24px 40px;overflow-y:auto}
+  .block{padding:17px 0;border-bottom:1px solid var(--border)}
+  .block:last-child{border-bottom:0}
+  .block .bt{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px;margin-bottom:8px}
+  .block .bt .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+  .block p{margin:0;font-size:14px;color:var(--text);line-height:1.6}
+  .block.example{background:var(--panel-2);border-radius:12px;padding:16px;border-bottom:0;margin-top:6px}
+  .block.example p{font-size:13.5px;font-style:italic}
+  .ic.what{background:var(--low-bg);color:var(--low)}
+  .ic.affects{background:var(--med-bg);color:#946c00} html[data-theme="dark"] .ic.affects{color:#f3cf4d}
+  .ic.attack{background:var(--crit-bg);color:var(--crit)}
+  .ic.protect{background:#dcfce7;color:#16a34a} html[data-theme="dark"] .ic.protect{background:#0c2417;color:#4ade80}
+  .ic.example{background:var(--low-bg);color:var(--low)}
+  .gauge{display:flex;align-items:center;gap:14px;margin-top:14px}
+  .gauge .num{font-size:34px;font-weight:800;letter-spacing:-1px}
+  .gauge .track{flex:1;height:10px;border-radius:999px;background:var(--border);overflow:hidden}
+  .gauge .track i{display:block;height:100%}
+
+  /* live feed */
+  .notice{padding:14px 16px;border-radius:12px;font-size:13px;display:flex;gap:10px;align-items:flex-start}
+  .notice.info{background:var(--low-bg);color:var(--low)}
+  .notice.warn{background:var(--high-bg);color:var(--high)}
+  .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite;flex:none}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .empty{text-align:center;color:var(--muted);padding:60px 20px}
+  .empty svg{width:46px;height:46px;opacity:.4;margin-bottom:12px}
+
+  /* learn page */
+  .learn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+  .lcard{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+  .lcard .emoji{font-size:26px}
+  .lcard h3{margin:10px 0 6px;font-size:16px}
+  .lcard p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.6}
+  a.rcard{text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:transform .15s,border-color .15s,box-shadow .15s}
+  a.rcard:hover{transform:translateY(-3px);border-color:var(--brand);box-shadow:0 12px 30px rgba(15,23,42,.12)}
+  .rcard .rtop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .rcard .rtag{font-size:10.5px;font-weight:700;color:var(--brand-ink);background:color-mix(in srgb,var(--brand) 14%,transparent);padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .rcard p{flex:1}
+  .rcard .rlink{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--brand)}
+  .rcard .rlink svg{width:13px;height:13px}
+
+  .foot{color:var(--muted);font-size:12px;text-align:center;padding:30px 0 10px}
+  .mobile-top{display:none}
+  @media(max-width:820px){
+    .app{grid-template-columns:1fr}
+    .sidebar{display:none}
+    .mobile-top{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--sidebar);color:#fff}
+    .content{padding:18px}
+    .stat .v{font-size:23px}
+  }
+  html[data-theme="dark"] .fbtn.on{color:#0b0f1a}
+</style>
+</head>
+<body data-theme="light">
+
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brandimg" src="logo.png" alt="FM CyberSecurity" />
+    </div>
+    <div class="nav-label" data-i="nav.main">Main</div>
+    <nav class="nav" id="nav">
+      <a data-view="dashboard" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-i="nav.dashboard">Dashboard</span></a>
+      <a data-view="vulns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span data-i="nav.vulns">Vulnerabilities</span></a>
+      <a data-view="trending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 7-8"/><path d="M14 7h6v6"/></svg><span data-i="nav.trending">Trending Today</span><span class="pill" id="trendPill">0</span></a>
+      <a data-view="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><path d="M5 12a7 7 0 0114 0"/><path d="M2 12a10 10 0 0120 0"/></svg><span data-i="nav.live">Live Feed</span></a>
+    </nav>
+    <div class="nav-label" data-i="nav.help">Help</div>
+    <nav class="nav">
+      <a data-view="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 012-2h7l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z"/><path d="M13 3v5h5"/></svg><span data-i="nav.learn">Learn the Basics</span></a>
+      <a data-view="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.5-2.5z"/></svg><span data-i="nav.tools">Tools &amp; Resources</span></a>
+      <a data-view="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span data-i="nav.about">About</span></a>
+    </nav>
+    <div class="side-foot">
+      <div style="font-size:11px;color:#5a658a">v1.0 · <span id="dbcount">0</span> <span data-i="foot.tracked">tracked</span></div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <div class="mobile-top">
+      <img src="logo.png" alt="FM CyberSecurity" style="height:30px;width:auto;border-radius:6px;display:block" />
+    </div>
+    <div class="topbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <input id="search" data-ph="search.ph" placeholder="Search vulnerabilities…" />
+      </div>
+      <div class="top-actions">
+        <div class="seg" id="langSeg">
+          <button data-lang="en" class="on">EN</button>
+          <button data-lang="es">ES</button>
+          <button data-lang="no">NO</button>
+        </div>
+        <button class="iconbtn" id="themeBtn" title="Toggle theme">
+          <svg id="sunIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg id="moonIcon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- DASHBOARD -->
+      <section id="view-dashboard">
+        <div class="page-head">
+          <h1 data-i="dash.title">Threat Dashboard</h1>
+          <p data-i="dash.sub">Live overview of the most dangerous vulnerabilities, ranked by risk.</p>
+        </div>
+        <div class="stat-grid" id="statGrid"></div>
+        <div class="trend-wrap">
+          <div class="section-title"><span data-i="dash.trendTitle">Likely in the news today</span> <span class="chip" id="trendChip">0</span></div>
+          <div class="trend" id="trendStrip"></div>
+        </div>
+        <div class="section-title" data-i="dash.topTitle">Top risks right now</div>
+        <div class="card"><table class="tbl"><thead id="dashHead"></thead><tbody id="dashBody"></tbody></table></div>
+      </section>
+
+      <!-- VULNERABILITIES -->
+      <section id="view-vulns" class="hidden">
+        <div class="page-head">
+          <h1 data-i="vulns.title">Vulnerabilities</h1>
+          <p data-i="vulns.sub">Every tracked vulnerability, ranked from most to least dangerous. Click any row to learn more.</p>
+        </div>
+        <div class="toolbar" id="filters">
+          <button class="fbtn on" data-sev="all" data-i="filter.all">All</button>
+          <button class="fbtn crit" data-sev="crit" data-i="filter.crit">Critical</button>
+          <button class="fbtn high" data-sev="high" data-i="filter.high">High</button>
+          <button class="fbtn med" data-sev="med" data-i="filter.med">Medium</button>
+          <button class="fbtn low" data-sev="low" data-i="filter.low">Low</button>
+        </div>
+        <div class="card"><table class="tbl"><thead id="vulnHead"></thead><tbody id="vulnBody"></tbody></table></div>
+      </section>
+
+      <!-- TRENDING -->
+      <section id="view-trending" class="hidden">
+        <div class="page-head">
+          <h1 data-i="trend.title">Trending Today</h1>
+          <p data-i="trend.sub">Vulnerabilities most likely to be discussed in the news today — actively exploited and high impact.</p>
+        </div>
+        <div class="trend" id="trendFull"></div>
+      </section>
+
+      <!-- LIVE FEED -->
+      <section id="view-live" class="hidden">
+        <div class="page-head">
+          <h1 data-i="live.title">Live &amp; Latest Vulnerabilities</h1>
+          <p data-i="live.sub">A dated snapshot of what's being exploited right now, plus a real-time feed.</p>
+        </div>
+
+        <div class="section-title"><span data-i="snap.title">Being exploited right now</span> <span class="chip" id="snapChip">0</span></div>
+        <div class="notice info" style="margin-bottom:14px">🛰️ <span data-i="snap.note">Snapshot from the CISA Known Exploited Vulnerabilities (KEV) catalog.</span>&nbsp;<b id="snapUpdated" data-i="snap.updated">Updated 21 Dec 2026</b></div>
+        <div id="snapshotArea"></div>
+
+        <div class="section-title" style="margin-top:28px"><span data-i="live.rtTitle">Real-time feed</span></div>
+        <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="iconbtn" id="refreshLive" style="width:auto;padding:0 14px;gap:8px;font-weight:600;font-size:13px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:16px;height:16px"><path d="M21 12a9 9 0 11-3-6.7L21 7"/><path d="M21 3v4h-4"/></svg>
+            <span data-i="live.refresh">Check live</span>
+          </button>
+          <span id="liveStatus" style="font-size:12.5px;color:var(--muted)"></span>
+        </div>
+        <div id="liveArea"></div>
+      </section>
+
+      <!-- LEARN -->
+      <section id="view-learn" class="hidden">
+        <div class="page-head">
+          <h1 data-i="learn.title">Learn the Basics</h1>
+          <p data-i="learn.sub">Cybersecurity in plain words. No jargon — just the ideas that matter.</p>
+        </div>
+        <div class="learn-grid" id="learnGrid"></div>
+      </section>
+
+      <!-- TOOLS & RESOURCES -->
+      <section id="view-tools" class="hidden">
+        <div class="page-head">
+          <h1 data-i="tools.title">Tools &amp; Resources</h1>
+          <p data-i="tools.sub">Trusted security tools and free resources to go deeper and protect yourself.</p>
+        </div>
+        <div class="notice info" style="margin-bottom:18px" data-i="tools.note">These are independent third-party links for learning. FM Cybersecurity is not affiliated with them.</div>
+        <div class="learn-grid" id="toolsGrid"></div>
+      </section>
+
+      <!-- ABOUT -->
+      <section id="view-about" class="hidden">
+        <div class="page-head">
+          <h1 data-i="about.title">About FM Cybersecurity</h1>
+        </div>
+        <div class="card" style="padding:26px;max-width:720px">
+          <p id="aboutText" style="font-size:15px;line-height:1.7;color:var(--text)"></p>
+          <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap">
+            <span class="sev crit"><span class="d"></span>Critical</span>
+            <span class="sev high"><span class="d"></span>High</span>
+            <span class="sev med"><span class="d"></span>Medium</span>
+            <span class="sev low"><span class="d"></span>Low</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="foot">FM Cybersecurity · <span data-i="foot.made">Built as a learning project</span> · <span data-i="foot.edu">Educational use only</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- DRAWER -->
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="close" id="drawerClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+    <div id="dHeadMeta"></div>
+    <h2 id="dTitle"></h2>
+    <div class="sub" id="dSub"></div>
+    <div class="gauge"><div class="num" id="dScore"></div><div class="track"><i id="dScoreBar"></i></div></div>
+  </div>
+  <div class="drawer-body" id="dBody"></div>
+</aside>
+
+<script>
+/* =================================================================
+   FM CYBERSECURITY — Vulnerability Tracker
+   Single-file, vanilla JS. Data below is real & curated.
+   ================================================================= */
+
+/* ---------- FM logo is the real image file: logo.png ---------- */
+
+/* ---------- DATA: curated vulnerabilities ---------- */
+/* fields that are {en,es,no} are translated */
+const DATA = [
+  {cve:"CVE-2021-44228",name:"Log4Shell",year:2021,cvss:10.0,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Apache Log4j 2 (Java logging library)",es:"Apache Log4j 2 (librería de logs de Java)",no:"Apache Log4j 2 (Java-loggbibliotek)"},
+    what:{en:"A flaw in a hugely popular Java logging tool. Just by writing a special piece of text into a log, an attacker can make the server run their own code.",es:"Un fallo en una herramienta de logs de Java muy popular. Con solo escribir un texto especial en un registro, un atacante puede hacer que el servidor ejecute su propio código.",no:"En feil i et svært populært Java-loggverktøy. Bare ved å skrive en spesiell tekst inn i en logg, kan en angriper få serveren til å kjøre sin egen kode."},
+    attack:{en:"The attacker types a magic string (like ${jndi:ldap://...}) into any field that gets logged — a username, a chat message, a device name. The server fetches and runs malware.",es:"El atacante escribe una cadena mágica (como ${jndi:ldap://...}) en cualquier campo que se registre — un usuario, un mensaje, el nombre de un dispositivo. El servidor descarga y ejecuta malware.",no:"Angriperen skriver en magisk tekststreng (som ${jndi:ldap://...}) i et felt som logges — et brukernavn, en melding, et enhetsnavn. Serveren henter og kjører skadevare."},
+    protect:{en:"Update Log4j to 2.17+ immediately. Block outbound connections from servers. Scan your software to find where Log4j is hidden.",es:"Actualiza Log4j a 2.17+ de inmediato. Bloquea las conexiones salientes de los servidores. Escanea tu software para saber dónde está Log4j.",no:"Oppdater Log4j til 2.17+ umiddelbart. Blokker utgående tilkoblinger fra servere. Skann programvaren for å finne hvor Log4j er gjemt."},
+    example:{en:"Imagine a form that writes down whatever name you give. You write a name that is secretly an instruction — and the clerk obeys it instead of just filing it.",es:"Imagina un formulario que anota el nombre que le des. Escribes un nombre que en realidad es una orden secreta — y el empleado la obedece en vez de solo archivarla.",no:"Tenk deg et skjema som skriver ned navnet du oppgir. Du skriver et navn som egentlig er en skjult instruks — og funksjonæren adlyder den i stedet for bare å arkivere den."}},
+
+  {cve:"CVE-2017-5638",name:"Apache Struts (Equifax)",year:2017,cvss:10.0,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Apache Struts 2 web framework",es:"Framework web Apache Struts 2",no:"Webrammeverket Apache Struts 2"},
+    what:{en:"A bug in how a web framework reads upload headers let attackers run commands on the server. It caused the 2017 Equifax breach of 147 million people.",es:"Un error en cómo un framework web lee las cabeceras de subida permitió ejecutar comandos en el servidor. Causó la filtración de Equifax de 2017 que afectó a 147 millones de personas.",no:"En feil i hvordan et webrammeverk leser opplastingsheadere lot angripere kjøre kommandoer på serveren. Den forårsaket Equifax-lekkasjen i 2017 som rammet 147 millioner mennesker."},
+    attack:{en:"The attacker puts code inside the 'Content-Type' header of a request. The framework mistakenly evaluates it as a command instead of treating it as plain text.",es:"El atacante pone código dentro de la cabecera 'Content-Type' de una petición. El framework la evalúa como comando por error en vez de tratarla como texto.",no:"Angriperen legger kode inn i 'Content-Type'-headeren i en forespørsel. Rammeverket tolker den feilaktig som en kommando i stedet for ren tekst."},
+    protect:{en:"Patch Struts promptly. Inspect incoming headers with a web firewall. Retire frameworks you no longer actively maintain.",es:"Parchea Struts rápidamente. Inspecciona las cabeceras entrantes con un firewall web. Retira los frameworks que ya no mantienes.",no:"Oppdater Struts raskt. Inspiser innkommende headere med en web-brannmur. Fjern rammeverk du ikke lenger vedlikeholder aktivt."},
+    example:{en:"It's like a shipping label that the warehouse robot reads aloud and then does — so a label saying 'open the vault' actually opens the vault.",es:"Es como una etiqueta de envío que el robot del almacén lee en voz alta y luego ejecuta — así una etiqueta que diga 'abre la bóveda' realmente la abre.",no:"Det er som en fraktetikett som lagerroboten leser høyt og så utfører — en etikett som sier 'åpne hvelvet' åpner faktisk hvelvet."}},
+
+  {cve:"CVE-2024-3094",name:"XZ Utils Backdoor",year:2024,cvss:10.0,kev:false,
+    type:{en:"Supply-chain Backdoor",es:"Puerta trasera en cadena de suministro",no:"Bakdør i forsyningskjeden"},
+    affects:{en:"xz/liblzma compression library on Linux",es:"Librería de compresión xz/liblzma en Linux",no:"Komprimeringsbiblioteket xz/liblzma på Linux"},
+    what:{en:"A hidden backdoor was secretly planted into a tiny but widely-used Linux tool by a trusted contributor over many months. It would have let attackers log into almost any Linux server.",es:"Un contribuyente de confianza plantó en secreto una puerta trasera en una herramienta de Linux diminuta pero muy usada, durante muchos meses. Habría permitido entrar en casi cualquier servidor Linux.",no:"En skjult bakdør ble i hemmelighet plantet i et lite, men mye brukt Linux-verktøy av en betrodd bidragsyter over mange måneder. Den ville latt angripere logge inn på nesten hvilken som helst Linux-server."},
+    attack:{en:"The malicious code hid inside the SSH login process. Someone with the secret key could unlock any affected server remotely without a password.",es:"El código malicioso se escondía en el proceso de inicio de sesión SSH. Quien tuviera la clave secreta podía abrir cualquier servidor afectado de forma remota sin contraseña.",no:"Den ondsinnede koden gjemte seg i SSH-innloggingen. Den som hadde den hemmelige nøkkelen kunne låse opp enhver berørt server eksternt uten passord."},
+    protect:{en:"Downgrade to a safe xz version. Verify the integrity of open-source dependencies. Watch for unusual behaviour from maintainers and build systems.",es:"Vuelve a una versión segura de xz. Verifica la integridad de las dependencias de código abierto. Vigila comportamientos extraños de mantenedores y sistemas de compilación.",no:"Gå tilbake til en trygg xz-versjon. Verifiser integriteten til åpen kildekode-avhengigheter. Følg med på uvanlig oppførsel fra vedlikeholdere og byggesystemer."},
+    example:{en:"Imagine a locksmith who spends a year earning the town's trust, then quietly files a master key that fits every front door he ever installed.",es:"Imagina un cerrajero que pasa un año ganándose la confianza del pueblo y luego fabrica en secreto una llave maestra que abre todas las puertas que instaló.",no:"Tenk deg en låsesmed som bruker et år på å vinne byens tillit, og så i det stille lager en hovednøkkel som passer til hver inngangsdør han har montert."}},
+
+  {cve:"CVE-2014-0160",name:"Heartbleed",year:2014,cvss:7.5,kev:false,
+    type:{en:"Information Disclosure",es:"Filtración de información",no:"Informasjonslekkasje"},
+    affects:{en:"OpenSSL (secure web connections)",es:"OpenSSL (conexiones web seguras)",no:"OpenSSL (sikre web-tilkoblinger)"},
+    what:{en:"A bug in the software that secures 'https' websites let attackers read chunks of the server's memory — including passwords and secret keys.",es:"Un error en el software que protege los sitios 'https' permitía leer trozos de la memoria del servidor — incluidas contraseñas y claves secretas.",no:"En feil i programvaren som sikrer 'https'-nettsteder lot angripere lese biter av serverens minne — inkludert passord og hemmelige nøkler."},
+    attack:{en:"The attacker asks the server for a short reply but claims it is long. The server sends back extra leftover memory, which may contain sensitive data.",es:"El atacante pide al servidor una respuesta corta pero dice que es larga. El servidor devuelve memoria sobrante que puede contener datos sensibles.",no:"Angriperen ber serveren om et kort svar, men hevder det er langt. Serveren sender tilbake ekstra minne som kan inneholde sensitive data."},
+    protect:{en:"Update OpenSSL. Replace any keys and certificates that may have leaked. Force everyone to reset their passwords.",es:"Actualiza OpenSSL. Reemplaza las claves y certificados que puedan haberse filtrado. Obliga a todos a cambiar la contraseña.",no:"Oppdater OpenSSL. Bytt ut nøkler og sertifikater som kan ha lekket. Tving alle til å bytte passord."},
+    example:{en:"You ask a librarian to read back a 3-letter word but say 'read 500 letters'. They keep reading past your word into the next person's private notes.",es:"Le pides a un bibliotecario que te lea una palabra de 3 letras pero dices '500 letras'. Sigue leyendo más allá, hasta las notas privadas de otra persona.",no:"Du ber en bibliotekar lese opp et ord på 3 bokstaver, men sier 'les 500 bokstaver'. Hen fortsetter forbi ordet, inn i en annen persons private notater."}},
+
+  {cve:"CVE-2017-0144",name:"EternalBlue",year:2017,cvss:8.1,kev:true,
+    type:{en:"Remote Code Execution / Worm",es:"Ejecución remota / Gusano",no:"Fjernkjøring / Orm"},
+    affects:{en:"Windows SMBv1 file sharing",es:"Compartir archivos SMBv1 de Windows",no:"Windows SMBv1 fildeling"},
+    what:{en:"A Windows flaw that spreads by itself across networks. It powered the WannaCry and NotPetya attacks that shut down hospitals and shipping companies worldwide.",es:"Un fallo de Windows que se propaga solo por las redes. Impulsó los ataques WannaCry y NotPetya que paralizaron hospitales y navieras en todo el mundo.",no:"En Windows-feil som sprer seg selv over nettverk. Den drev WannaCry- og NotPetya-angrepene som lammet sykehus og rederier verden over."},
+    attack:{en:"The attacker sends malformed file-sharing packets to a Windows machine. Once in, the malware copies itself to every other reachable computer automatically.",es:"El atacante envía paquetes de compartición de archivos malformados a un Windows. Una vez dentro, el malware se copia solo a cada computadora alcanzable.",no:"Angriperen sender misformede fildelingspakker til en Windows-maskin. Vel inne kopierer skadevaren seg selv til hver annen maskin den når."},
+    protect:{en:"Install the MS17-010 patch. Disable the old SMBv1 protocol. Separate your network so one infection can't reach everything.",es:"Instala el parche MS17-010. Desactiva el viejo protocolo SMBv1. Segmenta tu red para que una infección no llegue a todo.",no:"Installer MS17-010-oppdateringen. Deaktiver den gamle SMBv1-protokollen. Segmenter nettverket så én infeksjon ikke når alt."},
+    example:{en:"Like a cold that doesn't wait for you to shake hands — it jumps to everyone in the room on its own, then everyone in the next room.",es:"Como un resfriado que no espera a que des la mano — salta solo a todos en la sala, y luego a todos en la siguiente.",no:"Som en forkjølelse som ikke venter på et håndtrykk — den hopper av seg selv til alle i rommet, så til alle i neste rom."}},
+
+  {cve:"CVE-2019-0708",name:"BlueKeep",year:2019,cvss:9.8,kev:true,
+    type:{en:"Remote Code Execution / Worm",es:"Ejecución remota / Gusano",no:"Fjernkjøring / Orm"},
+    affects:{en:"Windows Remote Desktop (RDP)",es:"Escritorio remoto de Windows (RDP)",no:"Windows Fjernskrivebord (RDP)"},
+    what:{en:"A flaw in Windows Remote Desktop that lets an attacker take over a computer without any login — and could spread like a worm across networks.",es:"Un fallo en el Escritorio remoto de Windows que permite tomar el control de un equipo sin iniciar sesión — y podía propagarse como un gusano.",no:"En feil i Windows Fjernskrivebord som lar en angriper overta en maskin uten innlogging — og kunne spre seg som en orm over nettverk."},
+    attack:{en:"The attacker connects to an exposed Remote Desktop port and sends crafted data before logging in, which hijacks the machine.",es:"El atacante se conecta a un puerto de Escritorio remoto expuesto y envía datos manipulados antes de iniciar sesión, secuestrando la máquina.",no:"Angriperen kobler seg til en eksponert fjernskrivebordsport og sender manipulerte data før innlogging, og kaprer maskinen."},
+    protect:{en:"Patch Windows. Never expose Remote Desktop directly to the internet — put it behind a VPN. Turn on Network Level Authentication.",es:"Parchea Windows. Nunca expongas el Escritorio remoto directamente a internet — ponlo tras una VPN. Activa la autenticación a nivel de red.",no:"Oppdater Windows. Eksponer aldri Fjernskrivebord direkte mot internett — sett det bak en VPN. Slå på autentisering på nettverksnivå."},
+    example:{en:"It's a back door that opens before you even show your ID to the guard — the guard was supposed to check first, but the lock is broken.",es:"Es una puerta trasera que se abre antes de mostrar tu identificación al guardia — debía revisarla primero, pero la cerradura está rota.",no:"Det er en bakdør som åpnes før du i det hele tatt viser legitimasjon til vakten — vakten skulle sjekke først, men låsen er ødelagt."}},
+
+  {cve:"CVE-2021-26855",name:"ProxyLogon",year:2021,cvss:9.8,kev:true,
+    type:{en:"Authentication Bypass + RCE",es:"Evasión de autenticación + RCE",no:"Omgåelse av autentisering + RCE"},
+    affects:{en:"Microsoft Exchange email servers",es:"Servidores de correo Microsoft Exchange",no:"Microsoft Exchange e-postservere"},
+    what:{en:"A chain of bugs in Microsoft Exchange let attackers read any mailbox and take over the email server — used to breach tens of thousands of organisations.",es:"Una cadena de fallos en Microsoft Exchange permitía leer cualquier buzón y controlar el servidor de correo — usada para vulnerar decenas de miles de organizaciones.",no:"En kjede av feil i Microsoft Exchange lot angripere lese enhver postkasse og overta e-postserveren — brukt til å bryte inn hos titusenvis av organisasjoner."},
+    attack:{en:"The attacker tricks Exchange into thinking they are already logged in, then plants a hidden web shell to keep control and steal email.",es:"El atacante engaña a Exchange para que crea que ya inició sesión, luego instala un web shell oculto para mantener el control y robar correos.",no:"Angriperen lurer Exchange til å tro at de allerede er innlogget, og planter så et skjult web-skall for å beholde kontroll og stjele e-post."},
+    protect:{en:"Apply Microsoft's emergency patches. Hunt for web shells already left behind. Move email to a managed cloud service where possible.",es:"Aplica los parches de emergencia de Microsoft. Busca web shells ya instalados. Mueve el correo a un servicio en la nube gestionado si puedes.",no:"Installer Microsofts nødoppdateringer. Let etter web-skall som allerede er plantet. Flytt e-post til en forvaltet skytjeneste der det er mulig."},
+    example:{en:"Like someone showing a fake 'staff' badge that the door accepts, then hiding a spare key under the mat so they can return anytime.",es:"Como alguien que muestra una credencial falsa de 'personal' que la puerta acepta, y esconde una llave bajo el felpudo para volver cuando quiera.",no:"Som noen som viser et falskt 'ansatt'-kort som døra godtar, og så gjemmer en reservenøkkel under matta for å komme tilbake når som helst."}},
+
+  {cve:"CVE-2022-30190",name:"Follina",year:2022,cvss:7.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Microsoft Office / Windows MSDT",es:"Microsoft Office / MSDT de Windows",no:"Microsoft Office / Windows MSDT"},
+    what:{en:"Opening a booby-trapped Word document could run malware — even if you never enabled macros or clicked anything extra.",es:"Abrir un documento de Word manipulado podía ejecutar malware — aunque nunca activaras macros ni hicieras clic en nada más.",no:"Å åpne et manipulert Word-dokument kunne kjøre skadevare — selv om du aldri slo på makroer eller klikket på noe ekstra."},
+    attack:{en:"The document secretly calls a Windows diagnostic tool and feeds it commands. Just previewing the file in Explorer could be enough.",es:"El documento llama en secreto a una herramienta de diagnóstico de Windows y le pasa comandos. Con solo previsualizar el archivo podía bastar.",no:"Dokumentet kaller i hemmelighet et Windows-diagnoseverktøy og mater det med kommandoer. Bare å forhåndsvise filen i Utforsker kunne være nok."},
+    protect:{en:"Install the Microsoft patch. Disable the MSDT URL handler if unpatched. Be cautious with documents from unknown senders.",es:"Instala el parche de Microsoft. Desactiva el manejador de URL de MSDT si no está parcheado. Desconfía de documentos de remitentes desconocidos.",no:"Installer Microsoft-oppdateringen. Deaktiver MSDT-URL-håndtereren om den er uoppdatert. Vær forsiktig med dokumenter fra ukjente avsendere."},
+    example:{en:"A letter that, just by being unfolded, whispers an order to your house robot — you only wanted to read it, but it already acted.",es:"Una carta que, con solo desdoblarla, le susurra una orden al robot de tu casa — solo querías leerla, pero ya actuó.",no:"Et brev som, bare ved å bli brettet ut, hvisker en ordre til husroboten din — du ville bare lese det, men det handlet allerede."}},
+
+  {cve:"CVE-2022-22965",name:"Spring4Shell",year:2022,cvss:9.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Spring Framework (Java apps)",es:"Spring Framework (apps Java)",no:"Spring Framework (Java-apper)"},
+    what:{en:"A flaw in a very common Java framework let attackers upload a hidden control file and run commands on web servers.",es:"Un fallo en un framework de Java muy común permitía subir un archivo de control oculto y ejecutar comandos en servidores web.",no:"En feil i et svært vanlig Java-rammeverk lot angripere laste opp en skjult kontrollfil og kjøre kommandoer på webservere."},
+    attack:{en:"By carefully naming request parameters, the attacker overwrites internal settings and writes a small web shell they can later command.",es:"Al nombrar con cuidado los parámetros de la petición, el atacante sobrescribe ajustes internos y escribe un pequeño web shell que luego controla.",no:"Ved å navngi forespørselsparametere nøye overskriver angriperen interne innstillinger og skriver et lite web-skall de senere kan styre."},
+    protect:{en:"Upgrade Spring to a fixed version. Use a web firewall to block suspicious parameter names. Run apps with the least privilege needed.",es:"Actualiza Spring a una versión corregida. Usa un firewall web para bloquear nombres de parámetros sospechosos. Ejecuta las apps con el mínimo privilegio.",no:"Oppgrader Spring til en rettet versjon. Bruk en web-brannmur til å blokkere mistenkelige parameternavn. Kjør apper med minst mulig rettigheter."},
+    example:{en:"Like filling out a form so cleverly that you accidentally rewrite the office rulebook — and one new 'rule' says to let you in.",es:"Como rellenar un formulario tan hábilmente que reescribes el reglamento de la oficina — y una 'regla' nueva dice que te dejen entrar.",no:"Som å fylle ut et skjema så lurt at du ved et uhell skriver om kontorets regelbok — og én ny 'regel' sier at du skal slippes inn."}},
+
+  {cve:"CVE-2023-4966",name:"Citrix Bleed",year:2023,cvss:9.4,kev:true,
+    type:{en:"Information Disclosure / Session Hijack",es:"Filtración / Secuestro de sesión",no:"Lekkasje / Sesjonskapring"},
+    affects:{en:"Citrix NetScaler gateways",es:"Puertas de enlace Citrix NetScaler",no:"Citrix NetScaler-gatewayer"},
+    what:{en:"A flaw in Citrix remote-access gateways leaked session tokens, letting attackers walk into corporate networks without a password. Used by major ransomware gangs.",es:"Un fallo en las puertas de acceso remoto de Citrix filtraba tokens de sesión, permitiendo entrar en redes corporativas sin contraseña. Usado por grandes grupos de ransomware.",no:"En feil i Citrix fjerntilgangs-gatewayer lekket sesjonssymboler, slik at angripere kunne gå rett inn i bedriftsnettverk uten passord. Brukt av store løsepengegrupper."},
+    attack:{en:"The attacker sends a special request that dumps leftover memory containing valid session tokens, then reuses them to impersonate real employees.",es:"El atacante envía una petición especial que vuelca memoria con tokens de sesión válidos, y luego los reutiliza para hacerse pasar por empleados reales.",no:"Angriperen sender en spesiell forespørsel som tømmer minne med gyldige sesjonssymboler, og gjenbruker dem så for å utgi seg for ekte ansatte."},
+    protect:{en:"Patch NetScaler. Kill all active sessions after patching (tokens may already be stolen). Require multi-factor login.",es:"Parchea NetScaler. Cierra todas las sesiones activas tras parchear (los tokens pueden estar robados). Exige inicio de sesión multifactor.",no:"Oppdater NetScaler. Avslutt alle aktive sesjoner etter oppdatering (symboler kan allerede være stjålet). Krev flerfaktorinnlogging."},
+    example:{en:"Like finding a used wristband from a concert that still works — you walk back in as if you'd paid, because the scanner only checks the band.",es:"Como encontrar una pulsera usada de un concierto que aún funciona — entras como si hubieras pagado, porque el escáner solo mira la pulsera.",no:"Som å finne et brukt festivalarmbånd som fortsatt virker — du går inn igjen som om du hadde betalt, fordi skanneren bare sjekker båndet."}},
+
+  {cve:"CVE-2023-34362",name:"MOVEit Transfer",year:2023,cvss:9.8,kev:true,
+    type:{en:"SQL Injection → Data Theft",es:"Inyección SQL → Robo de datos",no:"SQL-injeksjon → Datatyveri"},
+    affects:{en:"Progress MOVEit file-transfer software",es:"Software de transferencia de archivos MOVEit",no:"MOVEit filoverføringsprogramvare"},
+    what:{en:"A flaw in popular file-transfer software let a ransomware group steal data from thousands of organisations in one of 2023's biggest breaches.",es:"Un fallo en un software de transferencia de archivos muy usado permitió a un grupo de ransomware robar datos de miles de organizaciones en una de las mayores filtraciones de 2023.",no:"En feil i populær filoverføringsprogramvare lot en løsepengegruppe stjele data fra tusenvis av organisasjoner i en av de største lekkasjene i 2023."},
+    attack:{en:"The attacker injects database commands through the web interface, then downloads every stored file without needing a valid account.",es:"El atacante inyecta comandos de base de datos a través de la interfaz web, y luego descarga todos los archivos guardados sin necesitar una cuenta válida.",no:"Angriperen injiserer databasekommandoer via webgrensesnittet, og laster så ned hver lagret fil uten å trenge en gyldig konto."},
+    protect:{en:"Patch MOVEit. Restrict who can reach the upload page. Validate all input before it touches a database.",es:"Parchea MOVEit. Restringe quién puede acceder a la página de subida. Valida toda entrada antes de que toque la base de datos.",no:"Oppdater MOVEit. Begrens hvem som kan nå opplastingssiden. Valider all inndata før den når en database."},
+    example:{en:"Like whispering extra instructions to a bank teller mid-sentence — 'and also hand me everyone else's files' — and the teller complies.",es:"Como susurrarle instrucciones extra a un cajero del banco a media frase — 'y dame también los archivos de los demás' — y obedece.",no:"Som å hviske ekstra instrukser til en bankfunksjonær midt i setningen — 'og gi meg også alle andres mapper' — og hen gjør det."}},
+
+  {cve:"CVE-2021-34527",name:"PrintNightmare",year:2021,cvss:8.8,kev:true,
+    type:{en:"Privilege Escalation + RCE",es:"Escalada de privilegios + RCE",no:"Rettighetseskalering + RCE"},
+    affects:{en:"Windows Print Spooler service",es:"Servicio de cola de impresión de Windows",no:"Windows utskriftskø-tjeneste"},
+    what:{en:"A flaw in the Windows printing service let a normal user become full administrator — or let attackers take over a whole network through printers.",es:"Un fallo en el servicio de impresión de Windows permitía que un usuario normal se convirtiera en administrador — o tomar control de toda una red a través de las impresoras.",no:"En feil i Windows' utskriftstjeneste lot en vanlig bruker bli full administrator — eller lot angripere ta over et helt nettverk via skrivere."},
+    attack:{en:"The attacker tells the print service to load a malicious 'printer driver', which runs with the highest system privileges.",es:"El atacante le dice al servicio de impresión que cargue un 'controlador de impresora' malicioso, que se ejecuta con los máximos privilegios.",no:"Angriperen får utskriftstjenesten til å laste en ondsinnet 'skriverdriver', som kjører med de høyeste systemrettighetene."},
+    protect:{en:"Patch Windows. Turn off the Print Spooler on servers that don't print. Limit who can install printer drivers.",es:"Parchea Windows. Desactiva la cola de impresión en servidores que no imprimen. Limita quién puede instalar controladores de impresora.",no:"Oppdater Windows. Slå av utskriftskøen på servere som ikke skriver ut. Begrens hvem som kan installere skriverdrivere."},
+    example:{en:"Like a photocopier that, if you feed it the right page, promotes you to building manager with keys to every office.",es:"Como una fotocopiadora que, si le metes la hoja correcta, te asciende a gerente del edificio con llaves de cada oficina.",no:"Som en kopimaskin som, hvis du mater den med rett ark, forfremmer deg til byggforvalter med nøkler til hvert kontor."}},
+
+  {cve:"CVE-2014-6271",name:"Shellshock",year:2014,cvss:9.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Bash shell (Linux, macOS, servers)",es:"Shell Bash (Linux, macOS, servidores)",no:"Bash-skallet (Linux, macOS, servere)"},
+    what:{en:"A decades-old bug in Bash — the command engine behind most Linux systems — let attackers run commands by hiding them in ordinary-looking settings.",es:"Un error de décadas en Bash — el motor de comandos de la mayoría de sistemas Linux — permitía ejecutar comandos ocultándolos en ajustes de apariencia normal.",no:"En tiår gammel feil i Bash — kommandomotoren bak de fleste Linux-systemer — lot angripere kjøre kommandoer ved å gjemme dem i helt vanlige innstillinger."},
+    attack:{en:"The attacker places code inside an environment variable (often via a web request header). Bash runs the trailing code when it starts.",es:"El atacante coloca código dentro de una variable de entorno (a menudo en una cabecera web). Bash ejecuta el código al arrancar.",no:"Angriperen plasserer kode i en miljøvariabel (ofte via en web-header). Bash kjører den etterfølgende koden når det starter."},
+    protect:{en:"Update Bash. Filter web request headers. Reduce how many services call the shell with outside input.",es:"Actualiza Bash. Filtra las cabeceras de las peticiones web. Reduce cuántos servicios llaman al shell con entrada externa.",no:"Oppdater Bash. Filtrer web-headere. Reduser hvor mange tjenester som kaller skallet med data utenfra."},
+    example:{en:"Like a note that ends with 'P.S. also burn the files' — the clerk reads the main note, then dutifully does the P.S. too.",es:"Como una nota que termina con 'P.D. también quema los archivos' — el empleado lee la nota principal y luego cumple la posdata.",no:"Som en lapp som slutter med 'PS: brenn også mappene' — funksjonæren leser hovedbeskjeden og utfører så PS-en pliktoppfyllende."}},
+
+  {cve:"CVE-2021-4034",name:"PwnKit",year:2021,cvss:7.8,kev:true,
+    type:{en:"Local Privilege Escalation",es:"Escalada de privilegios local",no:"Lokal rettighetseskalering"},
+    affects:{en:"Polkit pkexec on Linux",es:"Polkit pkexec en Linux",no:"Polkit pkexec på Linux"},
+    what:{en:"A hidden flaw sitting in Linux for 12 years let any logged-in user instantly become root — total control of the machine.",es:"Un fallo oculto durante 12 años en Linux permitía que cualquier usuario con sesión se convirtiera al instante en root — control total de la máquina.",no:"En skjult feil som lå i Linux i 12 år lot enhver innlogget bruker øyeblikkelig bli root — full kontroll over maskinen."},
+    attack:{en:"The attacker needs only a normal account, then runs a short program that abuses pkexec to gain administrator rights.",es:"El atacante solo necesita una cuenta normal, y luego ejecuta un pequeño programa que abusa de pkexec para obtener privilegios de administrador.",no:"Angriperen trenger bare en vanlig konto, og kjører så et kort program som misbruker pkexec for å få administratorrettigheter."},
+    protect:{en:"Patch Polkit. If you can't patch yet, remove the special permission from pkexec as a temporary fix.",es:"Parchea Polkit. Si aún no puedes parchear, quita el permiso especial de pkexec como solución temporal.",no:"Oppdater Polkit. Hvis du ikke kan oppdatere ennå, fjern den spesielle rettigheten fra pkexec som en midlertidig løsning."},
+    example:{en:"Like a staff member finding that a dusty old supply-room door has always opened straight into the CEO's office.",es:"Como un empleado que descubre que una vieja puerta del almacén siempre dio directo al despacho del director.",no:"Som en ansatt som oppdager at en støvete gammel lagerdør alltid har ført rett inn på sjefens kontor."}},
+
+  {cve:"CVE-2016-5195",name:"Dirty COW",year:2016,cvss:7.8,kev:true,
+    type:{en:"Local Privilege Escalation",es:"Escalada de privilegios local",no:"Lokal rettighetseskalering"},
+    affects:{en:"Linux kernel memory handling",es:"Gestión de memoria del kernel de Linux",no:"Linux-kjernens minnehåndtering"},
+    what:{en:"A timing flaw deep in the Linux core let ordinary users secretly rewrite protected system files and seize full control.",es:"Un fallo de sincronización en el núcleo de Linux permitía a usuarios normales reescribir en secreto archivos protegidos y tomar el control total.",no:"En tidsfeil dypt i Linux-kjernen lot vanlige brukere i hemmelighet skrive om beskyttede systemfiler og ta full kontroll."},
+    attack:{en:"The attacker rapidly triggers a memory race condition, slipping edits into files they should only be able to read.",es:"El atacante provoca rápidamente una condición de carrera de memoria, colando cambios en archivos que solo debería poder leer.",no:"Angriperen utløser raskt en minnekappløpssituasjon og sniker endringer inn i filer de bare skulle kunne lese."},
+    protect:{en:"Update the Linux kernel and reboot. On phones, keep Android security updates current, as it affected many devices.",es:"Actualiza el kernel de Linux y reinicia. En móviles, mantén las actualizaciones de seguridad de Android, pues afectó a muchos dispositivos.",no:"Oppdater Linux-kjernen og start på nytt. På mobil, hold Android-sikkerhetsoppdateringene oppdatert, siden det rammet mange enheter."},
+    example:{en:"Like a document in a glass case you may only look at — but if you push at exactly the right instant, your pen slips through and edits it.",es:"Como un documento en una vitrina que solo puedes mirar — pero si empujas en el instante justo, tu bolígrafo se cuela y lo edita.",no:"Som et dokument i en glassmonter du bare får se på — men dytter du i akkurat rett øyeblikk, glipper pennen din gjennom og endrer det."}},
+
+  {cve:"CVE-2024-6387",name:"regreSSHion",year:2024,cvss:8.1,kev:false,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"OpenSSH server on Linux",es:"Servidor OpenSSH en Linux",no:"OpenSSH-server på Linux"},
+    what:{en:"A flaw that came back in OpenSSH — the standard tool for secure remote login — could let attackers take over a server without any credentials.",es:"Un fallo que reapareció en OpenSSH — la herramienta estándar para el acceso remoto seguro — podía permitir tomar un servidor sin credenciales.",no:"En feil som dukket opp igjen i OpenSSH — standardverktøyet for sikker fjerninnlogging — kunne la angripere overta en server uten innloggingsdata."},
+    attack:{en:"By exploiting a timing issue during login, an attacker can crash the process into running their own code. It is tricky but powerful.",es:"Aprovechando un problema de sincronización durante el login, un atacante puede forzar al proceso a ejecutar su propio código. Es difícil pero potente.",no:"Ved å utnytte et tidsproblem under innlogging kan en angriper tvinge prosessen til å kjøre egen kode. Det er vanskelig, men kraftig."},
+    protect:{en:"Update OpenSSH. Limit login attempts and use firewalls to restrict who can even reach the SSH port.",es:"Actualiza OpenSSH. Limita los intentos de inicio de sesión y usa firewalls para restringir quién llega al puerto SSH.",no:"Oppdater OpenSSH. Begrens innloggingsforsøk og bruk brannmurer for å begrense hvem som i det hele tatt når SSH-porten."},
+    example:{en:"Like a guard who, if you ring the bell at exactly the wrong millisecond, gets confused and hands you the keys instead of asking your name.",es:"Como un guardia que, si tocas el timbre en el milisegundo exacto equivocado, se confunde y te da las llaves en vez de preguntar tu nombre.",no:"Som en vakt som, hvis du ringer på i akkurat feil millisekund, blir forvirret og gir deg nøklene i stedet for å spørre om navnet ditt."}},
+
+  {cve:"CVE-2020-1472",name:"Zerologon",year:2020,cvss:10.0,kev:true,
+    type:{en:"Privilege Escalation",es:"Escalada de privilegios",no:"Rettighetseskalering"},
+    affects:{en:"Windows domain controllers (Netlogon)",es:"Controladores de dominio de Windows (Netlogon)",no:"Windows domenekontrollere (Netlogon)"},
+    what:{en:"A cryptography mistake let attackers take over the central server that controls a whole Windows network — in seconds, from the inside.",es:"Un error de criptografía permitía tomar el servidor central que controla toda una red Windows — en segundos y desde dentro.",no:"En kryptografifeil lot angripere ta over den sentrale serveren som styrer hele et Windows-nettverk — på sekunder, fra innsiden."},
+    attack:{en:"Because of a flawed random-number step, the attacker can keep guessing until the server accepts an all-zero password and hands over control.",es:"Por un paso aleatorio defectuoso, el atacante sigue probando hasta que el servidor acepta una contraseña de solo ceros y entrega el control.",no:"På grunn av et feilaktig tilfeldighetstrinn kan angriperen gjette videre til serveren godtar et passord med bare nuller og gir fra seg kontrollen."},
+    protect:{en:"Patch domain controllers urgently. Enforce secure Netlogon. Monitor for sudden machine-account password changes.",es:"Parchea los controladores de dominio con urgencia. Fuerza Netlogon seguro. Vigila cambios repentinos de contraseña de cuentas de máquina.",no:"Oppdater domenekontrollere raskt. Håndhev sikker Netlogon. Overvåk plutselige passordendringer på maskinkontoer."},
+    example:{en:"Like a vault that lets you try the combo endlessly with no delay — so you simply dial 0-0-0 over and over until it opens.",es:"Como una caja fuerte que te deja probar la clave sin límite ni espera — así marcas 0-0-0 una y otra vez hasta que abre.",no:"Som en safe som lar deg prøve koden i det uendelige uten forsinkelse — så du slår bare 0-0-0 om og om igjen til den åpner."}},
+
+  {cve:"CVE-2020-0796",name:"SMBGhost",year:2020,cvss:10.0,kev:true,
+    type:{en:"Remote Code Execution / Worm",es:"Ejecución remota / Gusano",no:"Fjernkjøring / Orm"},
+    affects:{en:"Windows 10 SMBv3 file sharing",es:"Compartir archivos SMBv3 de Windows 10",no:"Windows 10 SMBv3 fildeling"},
+    what:{en:"A flaw in how modern Windows compresses file-sharing traffic let attackers take over a PC with no login — and it can spread by itself like a worm.",es:"Un fallo en cómo Windows moderno comprime el tráfico de compartición de archivos permitía tomar un PC sin iniciar sesión — y puede propagarse solo como un gusano.",no:"En feil i hvordan moderne Windows komprimerer fildelingstrafikk lot angripere overta en PC uten innlogging — og den kan spre seg selv som en orm."},
+    attack:{en:"The attacker sends a specially crafted compressed packet to the file-sharing service, which corrupts memory and runs their code.",es:"El atacante envía un paquete comprimido especialmente diseñado al servicio de compartición, que corrompe la memoria y ejecuta su código.",no:"Angriperen sender en spesiallaget komprimert pakke til fildelingstjenesten, som korrumperer minnet og kjører koden deres."},
+    protect:{en:"Install the Windows patch. Block the SMB port (445) at your firewall. Turn off SMBv3 compression if you can't patch yet.",es:"Instala el parche de Windows. Bloquea el puerto SMB (445) en tu firewall. Desactiva la compresión SMBv3 si aún no puedes parchear.",no:"Installer Windows-oppdateringen. Blokker SMB-porten (445) i brannmuren. Slå av SMBv3-komprimering om du ikke kan oppdatere ennå."},
+    example:{en:"Like a mail sorter that unpacks a 'compressed' parcel — but the parcel is built so that unpacking it rewires the whole mailroom.",es:"Como un clasificador de correo que desempaqueta un paquete 'comprimido' — pero está hecho para que al abrirlo recablee toda la sala de correo.",no:"Som en postsorterer som pakker ut en 'komprimert' pakke — men pakken er laget slik at utpakkingen kobler om hele postrommet."}},
+
+  {cve:"CVE-2019-19781",name:"Shitrix",year:2019,cvss:9.8,kev:true,
+    type:{en:"Path Traversal → RCE",es:"Salto de directorio → RCE",no:"Katalogtraversering → RCE"},
+    affects:{en:"Citrix ADC / Gateway (NetScaler)",es:"Citrix ADC / Gateway (NetScaler)",no:"Citrix ADC / Gateway (NetScaler)"},
+    what:{en:"A flaw in Citrix remote-access gear let anyone on the internet run commands on it without logging in — a favourite doorway for ransomware gangs.",es:"Un fallo en los equipos de acceso remoto de Citrix permitía a cualquiera en internet ejecutar comandos sin iniciar sesión — una puerta favorita del ransomware.",no:"En feil i Citrix fjerntilgangsutstyr lot hvem som helst på internett kjøre kommandoer uten å logge inn — en yndet inngang for løsepengegrupper."},
+    attack:{en:"The attacker sneaks '..' sequences into a web address to escape the allowed folder, then drops a script the server will run.",es:"El atacante cuela secuencias '..' en una dirección web para salir de la carpeta permitida y deja un script que el servidor ejecutará.",no:"Angriperen sniker '..'-sekvenser inn i en web-adresse for å komme ut av den tillatte mappen, og legger igjen et skript serveren kjører."},
+    protect:{en:"Patch Citrix. Apply Citrix's mitigation rules if you can't patch. Check for scripts attackers may have left behind.",es:"Parchea Citrix. Aplica las reglas de mitigación de Citrix si no puedes parchear. Revisa si quedaron scripts de los atacantes.",no:"Oppdater Citrix. Bruk Citrix' avbøtingsregler om du ikke kan oppdatere. Sjekk etter skript angripere kan ha lagt igjen."},
+    example:{en:"Like a hotel keypad where typing 'go up two floors' from the lobby drops you straight into the manager's private office.",es:"Como el teclado de un hotel donde escribir 'sube dos pisos' desde el vestíbulo te deja directo en el despacho privado del gerente.",no:"Som et hotelltastatur der 'gå opp to etasjer' fra lobbyen slipper deg rett inn på sjefens private kontor."}},
+
+  {cve:"CVE-2019-11510",name:"Pulse Secure VPN",year:2019,cvss:10.0,kev:true,
+    type:{en:"Arbitrary File Read",es:"Lectura de archivos arbitraria",no:"Vilkårlig fillesing"},
+    affects:{en:"Pulse Connect Secure VPN",es:"VPN Pulse Connect Secure",no:"Pulse Connect Secure VPN"},
+    what:{en:"A flaw in a corporate VPN let attackers read any file on it without logging in — including the passwords of everyone who used the VPN.",es:"Un fallo en una VPN corporativa permitía leer cualquier archivo sin iniciar sesión — incluidas las contraseñas de todos los que usaban la VPN.",no:"En feil i en bedrifts-VPN lot angripere lese enhver fil uten innlogging — inkludert passordene til alle som brukte VPN-en."},
+    attack:{en:"The attacker requests a sensitive system file through a crafted web address, harvests stored credentials, then logs in as a real employee.",es:"El atacante pide un archivo sensible del sistema con una dirección manipulada, recopila credenciales guardadas y luego entra como un empleado real.",no:"Angriperen ber om en sensitiv systemfil via en manipulert web-adresse, høster lagrede innloggingsdata, og logger så inn som en ekte ansatt."},
+    protect:{en:"Patch the VPN. Reset every account password afterwards, because they may already be stolen. Require multi-factor login.",es:"Parchea la VPN. Restablece después todas las contraseñas, porque pueden estar robadas. Exige inicio de sesión multifactor.",no:"Oppdater VPN-en. Tilbakestill alle passord etterpå, siden de kan være stjålet. Krev flerfaktorinnlogging."},
+    example:{en:"Like a locked building whose intercom, if asked the right way, happily reads out the staff phone book — names, keys and all.",es:"Como un edificio cerrado cuyo portero automático, si se le pregunta bien, lee encantado la guía del personal — nombres, llaves y todo.",no:"Som en låst bygning hvis calling, spurt på rett måte, gladelig leser opp personalkatalogen — navn, nøkler og alt."}},
+
+  {cve:"CVE-2021-34473",name:"ProxyShell",year:2021,cvss:9.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Microsoft Exchange email servers",es:"Servidores de correo Microsoft Exchange",no:"Microsoft Exchange e-postservere"},
+    what:{en:"A chain of three Exchange bugs let attackers take over email servers with no password — widely used to deploy ransomware after ProxyLogon.",es:"Una cadena de tres fallos de Exchange permitía tomar servidores de correo sin contraseña — muy usada para desplegar ransomware tras ProxyLogon.",no:"En kjede av tre Exchange-feil lot angripere overta e-postservere uten passord — mye brukt til å spre løsepengevirus etter ProxyLogon."},
+    attack:{en:"By abusing a hidden URL, the attacker reaches internal Exchange functions, forges a mailbox session, and installs a web shell.",es:"Abusando de una URL oculta, el atacante llega a funciones internas de Exchange, falsifica una sesión de buzón e instala un web shell.",no:"Ved å misbruke en skjult URL når angriperen interne Exchange-funksjoner, forfalsker en postkassesesjon og installerer et web-skall."},
+    protect:{en:"Install all Exchange security updates. Hunt for web shells. Limit who can reach Exchange from the internet.",es:"Instala todas las actualizaciones de seguridad de Exchange. Busca web shells. Limita quién llega a Exchange desde internet.",no:"Installer alle sikkerhetsoppdateringer for Exchange. Let etter web-skall. Begrens hvem som når Exchange fra internett."},
+    example:{en:"Like finding a staff-only hallway that skips every checkpoint and leads straight to the keys to the whole mail room.",es:"Como encontrar un pasillo solo para personal que salta todos los controles y lleva directo a las llaves de toda la sala de correo.",no:"Som å finne en ansattkorridor som hopper over hver kontroll og fører rett til nøklene til hele postrommet."}},
+
+  {cve:"CVE-2020-1938",name:"Ghostcat",year:2020,cvss:9.8,kev:true,
+    type:{en:"File Read → RCE",es:"Lectura de archivos → RCE",no:"Fillesing → RCE"},
+    affects:{en:"Apache Tomcat (AJP connector)",es:"Apache Tomcat (conector AJP)",no:"Apache Tomcat (AJP-kobling)"},
+    what:{en:"A flaw in a Tomcat web server channel let attackers read secret files — and sometimes run code — if a side port was exposed.",es:"Un fallo en un canal del servidor web Tomcat permitía leer archivos secretos — y a veces ejecutar código — si un puerto lateral estaba expuesto.",no:"En feil i en Tomcat-webserverkanal lot angripere lese hemmelige filer — og noen ganger kjøre kode — hvis en sideport var eksponert."},
+    attack:{en:"The attacker talks to Tomcat's internal AJP port and asks it to serve application source files or configuration holding secrets.",es:"El atacante habla con el puerto interno AJP de Tomcat y le pide servir el código fuente o la configuración con secretos.",no:"Angriperen snakker med Tomcats interne AJP-port og ber den levere applikasjonens kildekode eller konfigurasjon med hemmeligheter."},
+    protect:{en:"Update Tomcat. Never expose the AJP port (8009) to untrusted networks. Disable AJP if you don't use it.",es:"Actualiza Tomcat. Nunca expongas el puerto AJP (8009) a redes no confiables. Desactiva AJP si no lo usas.",no:"Oppdater Tomcat. Eksponer aldri AJP-porten (8009) mot upålitelige nettverk. Deaktiver AJP om du ikke bruker det."},
+    example:{en:"Like a shop with a staff-only back window left open — passers-by can reach in and grab the recipe book and the safe code.",es:"Como una tienda con una ventana trasera de personal abierta — los que pasan pueden meter la mano y coger el recetario y la clave de la caja.",no:"Som en butikk med et ansatt-bakvindu stående åpent — forbipasserende kan stikke hånden inn og ta oppskriftsboka og safekoden."}},
+
+  {cve:"CVE-2022-26134",name:"Confluence OGNL",year:2022,cvss:9.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Atlassian Confluence wiki server",es:"Servidor wiki Atlassian Confluence",no:"Atlassian Confluence wiki-server"},
+    what:{en:"A flaw in the popular Confluence team wiki let attackers run commands just by visiting a crafted web link — no account needed.",es:"Un fallo en el popular wiki de equipos Confluence permitía ejecutar comandos solo visitando un enlace manipulado — sin necesitar cuenta.",no:"En feil i det populære team-wikiet Confluence lot angripere kjøre kommandoer bare ved å besøke en manipulert lenke — uten konto."},
+    attack:{en:"The attacker embeds a small code expression in the URL. Confluence evaluates it as a live command instead of plain text.",es:"El atacante incrusta una pequeña expresión de código en la URL. Confluence la evalúa como un comando en vivo en vez de texto.",no:"Angriperen bygger et lite kodeuttrykk inn i URL-en. Confluence tolker det som en kjørende kommando i stedet for tekst."},
+    protect:{en:"Patch Confluence immediately. Put it behind a login/VPN. Use a web firewall to block code-like URLs.",es:"Parchea Confluence de inmediato. Ponlo tras un login/VPN. Usa un firewall web para bloquear URLs con aspecto de código.",no:"Oppdater Confluence umiddelbart. Sett det bak innlogging/VPN. Bruk en web-brannmur til å blokkere kodelignende URL-er."},
+    example:{en:"Like a suggestion box where whatever you write on the card is read aloud and obeyed — so you write 'give me the keys'.",es:"Como un buzón de sugerencias donde lo que escribas en la tarjeta se lee en voz alta y se obedece — así escribes 'dame las llaves'.",no:"Som en forslagskasse der det du skriver på kortet leses høyt og adlydes — så du skriver 'gi meg nøklene'."}},
+
+  {cve:"CVE-2022-40684",name:"Fortinet Auth Bypass",year:2022,cvss:9.8,kev:true,
+    type:{en:"Authentication Bypass",es:"Evasión de autenticación",no:"Omgåelse av autentisering"},
+    affects:{en:"FortiOS / FortiProxy admin interface",es:"Interfaz de administración FortiOS / FortiProxy",no:"FortiOS / FortiProxy administrasjonsgrensesnitt"},
+    what:{en:"A flaw in Fortinet security devices let attackers log in as administrator by faking an internal request — total control of the firewall.",es:"Un fallo en los dispositivos de seguridad Fortinet permitía iniciar sesión como administrador falsificando una petición interna — control total del firewall.",no:"En feil i Fortinet-sikkerhetsenheter lot angripere logge inn som administrator ved å forfalske en intern forespørsel — full kontroll over brannmuren."},
+    attack:{en:"By setting special headers, the attacker makes the device believe the request comes from its own trusted internal tool, skipping the password.",es:"Al poner cabeceras especiales, el atacante hace creer al dispositivo que la petición viene de su herramienta interna de confianza, saltando la contraseña.",no:"Ved å sette spesielle headere får angriperen enheten til å tro at forespørselen kommer fra dens egen betrodde interne verktøy, og hopper over passordet."},
+    protect:{en:"Patch FortiOS. Restrict who can reach the admin interface. Never expose device management to the open internet.",es:"Parchea FortiOS. Restringe quién accede a la interfaz de administración. Nunca expongas la gestión del dispositivo a internet abierto.",no:"Oppdater FortiOS. Begrens hvem som når administrasjonsgrensesnittet. Eksponer aldri enhetsadministrasjon mot åpent internett."},
+    example:{en:"Like a guard who waves through anyone wearing a staff lanyard — so an intruder just prints a fake lanyard and strolls in.",es:"Como un guardia que deja pasar a cualquiera con un cordón de personal — así un intruso imprime uno falso y entra tranquilo.",no:"Som en vakt som vinker inn alle med et ansatt-nøkkelbånd — så en inntrenger bare printer et falskt og spaserer inn."}},
+
+  {cve:"CVE-2018-13379",name:"FortiOS SSL VPN Leak",year:2018,cvss:9.8,kev:true,
+    type:{en:"Path Traversal / Credential Leak",es:"Salto de directorio / Fuga de credenciales",no:"Katalogtraversering / Lekkasje av innloggingsdata"},
+    affects:{en:"FortiOS SSL VPN",es:"FortiOS SSL VPN",no:"FortiOS SSL VPN"},
+    what:{en:"A flaw let attackers download the VPN's session files — which contained usernames and passwords in plain text — without logging in.",es:"Un fallo permitía descargar los archivos de sesión de la VPN — que contenían usuarios y contraseñas en texto plano — sin iniciar sesión.",no:"En feil lot angripere laste ned VPN-ens sesjonsfiler — som inneholdt brukernavn og passord i klartekst — uten innlogging."},
+    attack:{en:"The attacker requests a special file path that escapes the allowed area and reveals stored login details, then signs in as staff.",es:"El atacante pide una ruta de archivo especial que escapa del área permitida y revela datos de inicio de sesión guardados, y luego entra como personal.",no:"Angriperen ber om en spesiell filsti som bryter ut av det tillatte området og avslører lagrede innloggingsdata, og logger så inn som ansatt."},
+    protect:{en:"Patch FortiOS. Reset all VPN passwords, as lists leaked years ago are still circulating. Turn on multi-factor login.",es:"Parchea FortiOS. Restablece todas las contraseñas de la VPN, pues listas filtradas hace años aún circulan. Activa el multifactor.",no:"Oppdater FortiOS. Tilbakestill alle VPN-passord, siden lister som lekket for år siden fortsatt sirkulerer. Slå på flerfaktorinnlogging."},
+    example:{en:"Like a cloakroom that hands strangers the ticket stubs for every coat — now anyone can claim your coat and your keys in the pocket.",es:"Como un guardarropa que da a desconocidos los resguardos de todos los abrigos — ahora cualquiera reclama tu abrigo y las llaves del bolsillo.",no:"Som en garderobe som gir fremmede nummerlappene til hver frakk — nå kan hvem som helst hente frakken din og nøklene i lomma."}},
+
+  {cve:"CVE-2023-20198",name:"Cisco IOS XE Takeover",year:2023,cvss:10.0,kev:true,
+    type:{en:"Privilege Escalation → Full Admin",es:"Escalada de privilegios → Admin total",no:"Rettighetseskalering → Full admin"},
+    affects:{en:"Cisco IOS XE routers & switches",es:"Routers y switches Cisco IOS XE",no:"Cisco IOS XE rutere og svitsjer"},
+    what:{en:"A flaw in the web panel of Cisco network gear let attackers create a brand-new top-level admin account — seizing tens of thousands of devices.",es:"Un fallo en el panel web de equipos de red Cisco permitía crear una cuenta de administrador de máximo nivel — tomando decenas de miles de dispositivos.",no:"En feil i web-panelet til Cisco-nettverksutstyr lot angripere opprette en helt ny toppnivå-administratorkonto — og kapre titusenvis av enheter."},
+    attack:{en:"The attacker sends a crafted request to the exposed web interface that quietly adds a privileged account they control.",es:"El atacante envía una petición manipulada a la interfaz web expuesta que agrega en silencio una cuenta privilegiada que controla.",no:"Angriperen sender en manipulert forespørsel til det eksponerte webgrensesnittet som stille legger til en privilegert konto de styrer."},
+    protect:{en:"Patch IOS XE. Disable the web UI (HTTP server) if not needed. Never expose device management to the internet.",es:"Parchea IOS XE. Desactiva la interfaz web (servidor HTTP) si no la necesitas. Nunca expongas la gestión del dispositivo a internet.",no:"Oppdater IOS XE. Deaktiver web-grensesnittet (HTTP-serveren) om det ikke trengs. Eksponer aldri enhetsadministrasjon mot internett."},
+    example:{en:"Like a building directory screen that, if poked a certain way, prints a brand-new master key and adds your name as 'owner'.",es:"Como una pantalla de directorio del edificio que, tocada de cierta forma, imprime una llave maestra nueva y te añade como 'dueño'.",no:"Som en bygningstavle som, dyttet på en viss måte, printer en helt ny hovednøkkel og legger til navnet ditt som 'eier'."}},
+
+  {cve:"CVE-2024-3400",name:"PAN-OS GlobalProtect",year:2024,cvss:10.0,kev:true,
+    type:{en:"Command Injection",es:"Inyección de comandos",no:"Kommandoinjeksjon"},
+    affects:{en:"Palo Alto PAN-OS firewalls (GlobalProtect)",es:"Firewalls Palo Alto PAN-OS (GlobalProtect)",no:"Palo Alto PAN-OS brannmurer (GlobalProtect)"},
+    what:{en:"A flaw in Palo Alto firewalls let attackers run commands as the most powerful user — on the very device meant to protect the network.",es:"Un fallo en los firewalls de Palo Alto permitía ejecutar comandos como el usuario más poderoso — en el mismo equipo que debía proteger la red.",no:"En feil i Palo Alto-brannmurer lot angripere kjøre kommandoer som den mektigste brukeren — på selve enheten som skulle beskytte nettverket."},
+    attack:{en:"The attacker plants a command inside a session value the firewall later uses carelessly, so the command runs with full privileges.",es:"El atacante coloca un comando dentro de un valor de sesión que el firewall usa luego sin cuidado, así el comando corre con todos los privilegios.",no:"Angriperen plasserer en kommando i en sesjonsverdi brannmuren senere bruker uforsiktig, slik at kommandoen kjører med fulle rettigheter."},
+    protect:{en:"Patch PAN-OS urgently. Apply Palo Alto's mitigations. Check the device for signs it was already tampered with.",es:"Parchea PAN-OS con urgencia. Aplica las mitigaciones de Palo Alto. Revisa el equipo por señales de manipulación previa.",no:"Oppdater PAN-OS raskt. Bruk Palo Altos avbøtinger. Sjekk enheten for tegn på at den allerede er tuklet med."},
+    example:{en:"Like a security desk that writes every visitor's note into its own to-do list — so a note saying 'unlock all doors' gets done.",es:"Como un puesto de seguridad que apunta la nota de cada visitante en su propia lista de tareas — así una nota de 'abre todas las puertas' se cumple.",no:"Som en sikkerhetsskranke som skriver hver besøkendes notat inn i sin egen oppgaveliste — så et notat med 'lås opp alle dører' blir utført."}},
+
+  {cve:"CVE-2024-1709",name:"ScreenConnect Bypass",year:2024,cvss:10.0,kev:true,
+    type:{en:"Authentication Bypass",es:"Evasión de autenticación",no:"Omgåelse av autentisering"},
+    affects:{en:"ConnectWise ScreenConnect remote support",es:"Soporte remoto ConnectWise ScreenConnect",no:"ConnectWise ScreenConnect fjernsupport"},
+    what:{en:"A flaw in popular remote-support software let attackers create their own admin account and take over every computer it manages.",es:"Un fallo en un software de soporte remoto muy usado permitía crear una cuenta de administrador y tomar cada equipo que gestiona.",no:"En feil i populær fjernsupport-programvare lot angripere opprette sin egen administratorkonto og overta hver maskin den styrer."},
+    attack:{en:"By adding an extra slash to the setup URL, the attacker reopens the first-time 'create admin' wizard and makes themselves boss.",es:"Añadiendo una barra extra a la URL de configuración, el atacante reabre el asistente de 'crear admin' inicial y se nombra jefe.",no:"Ved å legge til en ekstra skråstrek i oppsetts-URL-en gjenåpner angriperen den første 'opprett admin'-veiviseren og gjør seg selv til sjef."},
+    protect:{en:"Patch ScreenConnect immediately. Check for unexpected admin accounts. Restrict access to the management page.",es:"Parchea ScreenConnect de inmediato. Revisa cuentas de administrador inesperadas. Restringe el acceso a la página de gestión.",no:"Oppdater ScreenConnect umiddelbart. Sjekk etter uventede administratorkontoer. Begrens tilgangen til administrasjonssiden."},
+    example:{en:"Like a shop's 'first-time setup' screen that never locks — anyone who finds it can register as the owner all over again.",es:"Como la pantalla de 'primera configuración' de una tienda que nunca se bloquea — quien la encuentre puede registrarse como dueño otra vez.",no:"Som en butikks 'førstegangsoppsett'-skjerm som aldri låses — den som finner den kan registrere seg som eier på nytt."}},
+
+  {cve:"CVE-2021-21972",name:"vCenter Upload RCE",year:2021,cvss:9.8,kev:true,
+    type:{en:"File Upload → RCE",es:"Subida de archivos → RCE",no:"Filopplasting → RCE"},
+    affects:{en:"VMware vCenter Server",es:"VMware vCenter Server",no:"VMware vCenter Server"},
+    what:{en:"A flaw in VMware's central management server let attackers upload a file and run code — taking control of entire virtual data centres.",es:"Un fallo en el servidor central de gestión de VMware permitía subir un archivo y ejecutar código — tomando el control de centros de datos virtuales enteros.",no:"En feil i VMwares sentrale administrasjonsserver lot angripere laste opp en fil og kjøre kode — og overta hele virtuelle datasentre."},
+    attack:{en:"An unprotected upload page accepts a malicious file and places it where the server will run it, with no login required.",es:"Una página de subida sin protección acepta un archivo malicioso y lo coloca donde el servidor lo ejecutará, sin necesitar login.",no:"En ubeskyttet opplastingsside godtar en ondsinnet fil og plasserer den der serveren kjører den, uten innlogging."},
+    protect:{en:"Patch vCenter. Keep management interfaces off the internet. Watch for unexpected files in server web folders.",es:"Parchea vCenter. Mantén las interfaces de gestión fuera de internet. Vigila archivos inesperados en las carpetas web del servidor.",no:"Oppdater vCenter. Hold administrasjonsgrensesnitt borte fra internett. Følg med på uventede filer i serverens web-mapper."},
+    example:{en:"Like a 'drop your CV here' box that actually runs whatever you post — so you post a program that hands over the building.",es:"Como un buzón de 'deja tu CV aquí' que ejecuta lo que metas — así metes un programa que te entrega el edificio.",no:"Som en 'legg CV-en din her'-postkasse som faktisk kjører det du legger oppi — så du legger inn et program som gir fra seg bygget."}},
+
+  {cve:"CVE-2020-10148",name:"SUNBURST (SolarWinds)",year:2020,cvss:9.8,kev:true,
+    type:{en:"Supply-chain Backdoor",es:"Puerta trasera en cadena de suministro",no:"Bakdør i forsyningskjeden"},
+    affects:{en:"SolarWinds Orion network software",es:"Software de red SolarWinds Orion",no:"SolarWinds Orion nettverksprogramvare"},
+    what:{en:"Attackers hid a backdoor inside a trusted software update used by thousands of companies and governments — one of history's biggest espionage hacks.",es:"Los atacantes ocultaron una puerta trasera en una actualización de confianza usada por miles de empresas y gobiernos — uno de los mayores hackeos de espionaje de la historia.",no:"Angripere skjulte en bakdør i en betrodd programvareoppdatering brukt av tusenvis av selskaper og myndigheter — et av historiens største spionasjeangrep."},
+    attack:{en:"The poisoned update installed itself everywhere automatically. The hidden code waited quietly, then phoned home to let attackers in.",es:"La actualización envenenada se instaló sola en todas partes. El código oculto esperó en silencio y luego llamó a casa para dar entrada a los atacantes.",no:"Den forgiftede oppdateringen installerte seg selv overalt automatisk. Den skjulte koden ventet stille, og ringte så hjem for å slippe angriperne inn."},
+    protect:{en:"Verify that software updates are genuine. Watch for odd outbound connections from trusted tools. Limit what management software can reach.",es:"Verifica que las actualizaciones de software sean auténticas. Vigila conexiones salientes extrañas de herramientas de confianza. Limita lo que el software de gestión puede alcanzar.",no:"Verifiser at programvareoppdateringer er ekte. Følg med på rare utgående tilkoblinger fra betrodde verktøy. Begrens hva administrasjonsprogramvare kan nå."},
+    example:{en:"Like a trusted milk delivery that one week carries a hidden passenger — you let the crate in as always, and the passenger unlocks the door.",es:"Como una entrega de leche de confianza que una semana lleva un pasajero oculto — metes la caja como siempre, y el pasajero abre la puerta.",no:"Som en betrodd melkelevering som én uke har en skjult passasjer — du slipper kassen inn som alltid, og passasjeren låser opp døra."}},
+
+  {cve:"CVE-2022-0847",name:"Dirty Pipe",year:2022,cvss:7.8,kev:false,
+    type:{en:"Local Privilege Escalation",es:"Escalada de privilegios local",no:"Lokal rettighetseskalering"},
+    affects:{en:"Linux kernel (pipes)",es:"Kernel de Linux (pipes)",no:"Linux-kjernen (rør)"},
+    what:{en:"A flaw in the Linux core let any user overwrite files they should only be able to read — an easy path to becoming root.",es:"Un fallo en el núcleo de Linux permitía a cualquier usuario sobrescribir archivos que solo debería poder leer — un camino fácil a root.",no:"En feil i Linux-kjernen lot enhver bruker overskrive filer de bare skulle kunne lese — en lett vei til å bli root."},
+    attack:{en:"The attacker abuses how Linux moves data through 'pipes' to inject bytes into a protected file, such as the password list.",es:"El atacante abusa de cómo Linux mueve datos por los 'pipes' para inyectar bytes en un archivo protegido, como la lista de contraseñas.",no:"Angriperen misbruker hvordan Linux flytter data gjennom 'rør' for å sprøyte byte inn i en beskyttet fil, som passordlisten."},
+    protect:{en:"Update the Linux kernel and reboot. On Android phones, keep security updates current, as it affected many devices.",es:"Actualiza el kernel de Linux y reinicia. En móviles Android, mantén las actualizaciones de seguridad, pues afectó a muchos dispositivos.",no:"Oppdater Linux-kjernen og start på nytt. På Android-mobiler, hold sikkerhetsoppdateringene oppdatert, siden det rammet mange enheter."},
+    example:{en:"Like being allowed only to photocopy a sealed contract — but a trick lets your copier's ink bleed back and rewrite the original.",es:"Como poder solo fotocopiar un contrato sellado — pero un truco hace que la tinta de tu copiadora se filtre y reescriba el original.",no:"Som å bare få lov til å kopiere en forseglet kontrakt — men et triks lar kopimaskinens blekk sive tilbake og skrive om originalen."}},
+
+  {cve:"CVE-2021-3156",name:"Baron Samedit (sudo)",year:2021,cvss:7.8,kev:true,
+    type:{en:"Local Privilege Escalation",es:"Escalada de privilegios local",no:"Lokal rettighetseskalering"},
+    affects:{en:"sudo on Linux & Unix",es:"sudo en Linux y Unix",no:"sudo på Linux og Unix"},
+    what:{en:"A memory bug hidden in 'sudo' for a decade let any local user become root — on almost every Linux and Mac system.",es:"Un error de memoria oculto en 'sudo' durante una década permitía a cualquier usuario local convertirse en root — en casi todo Linux y Mac.",no:"En minnefeil skjult i 'sudo' i et tiår lot enhver lokal bruker bli root — på nesten alle Linux- og Mac-systemer."},
+    attack:{en:"The attacker runs sudo in a special way that overflows its memory, overwriting controls so the system grants full rights.",es:"El atacante ejecuta sudo de una forma especial que desborda su memoria, sobrescribiendo controles para que el sistema conceda todos los permisos.",no:"Angriperen kjører sudo på en spesiell måte som overfyller minnet, overskriver kontroller slik at systemet gir fulle rettigheter."},
+    protect:{en:"Update sudo. Limit who has shell access to shared machines. Keep systems patched on a schedule.",es:"Actualiza sudo. Limita quién tiene acceso de shell a máquinas compartidas. Mantén los sistemas parcheados con regularidad.",no:"Oppdater sudo. Begrens hvem som har skall-tilgang til delte maskiner. Hold systemene oppdatert jevnlig."},
+    example:{en:"Like a 'may I?' button that, if you lean on it too long, jams and promotes you from guest to building owner.",es:"Como un botón de '¿puedo?' que, si lo aprietas demasiado, se atasca y te asciende de invitado a dueño del edificio.",no:"Som en 'får jeg lov?'-knapp som, hvis du holder den for lenge, setter seg fast og forfremmer deg fra gjest til byggeier."}},
+
+  {cve:"CVE-2023-4911",name:"Looney Tunables",year:2023,cvss:7.8,kev:true,
+    type:{en:"Local Privilege Escalation",es:"Escalada de privilegios local",no:"Lokal rettighetseskalering"},
+    affects:{en:"glibc dynamic loader on Linux",es:"Cargador dinámico glibc en Linux",no:"glibc dynamisk laster på Linux"},
+    what:{en:"A flaw in a core Linux component that loads programs let any logged-in user gain full root control of the machine.",es:"Un fallo en un componente central de Linux que carga programas permitía a cualquier usuario con sesión obtener control root total.",no:"En feil i en sentral Linux-komponent som laster programmer lot enhver innlogget bruker få full root-kontroll over maskinen."},
+    attack:{en:"The attacker sets a special program setting (an environment variable) that overflows memory during start-up and hands over control.",es:"El atacante define un ajuste especial de programa (una variable de entorno) que desborda la memoria al arrancar y entrega el control.",no:"Angriperen setter en spesiell programinnstilling (en miljøvariabel) som overfyller minnet under oppstart og gir fra seg kontrollen."},
+    protect:{en:"Update glibc and reboot. Restrict local accounts on shared servers. Apply vendor patches quickly.",es:"Actualiza glibc y reinicia. Restringe las cuentas locales en servidores compartidos. Aplica los parches del proveedor rápido.",no:"Oppdater glibc og start på nytt. Begrens lokale kontoer på delte servere. Installer leverandøroppdateringer raskt."},
+    example:{en:"Like whispering a strangely long nickname to the doorman that jams his clipboard — and the glitch lists you as the landlord.",es:"Como susurrarle al portero un apodo rarísimo de largo que atasca su tablilla — y el fallo te apunta como el casero.",no:"Som å hviske et merkelig langt kallenavn til dørvakten som får skriveplata til å henge — og glippen fører deg opp som huseieren."}},
+
+  {cve:"CVE-2022-42889",name:"Text4Shell",year:2022,cvss:9.8,kev:false,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Apache Commons Text (Java library)",es:"Apache Commons Text (librería Java)",no:"Apache Commons Text (Java-bibliotek)"},
+    what:{en:"A flaw in a common Java text helper could run commands when an app used it to tidy up user-supplied text — echoes of Log4Shell.",es:"Un fallo en un ayudante de texto común de Java podía ejecutar comandos cuando una app lo usaba para limpiar texto del usuario — ecos de Log4Shell.",no:"En feil i en vanlig Java-teksthjelper kunne kjøre kommandoer når en app brukte den til å rydde opp i brukertekst — ekko av Log4Shell."},
+    attack:{en:"The attacker submits text containing a special ${script:...} marker. The library interprets and runs it instead of just cleaning it.",es:"El atacante envía texto con un marcador especial ${script:...}. La librería lo interpreta y ejecuta en vez de solo limpiarlo.",no:"Angriperen sender tekst med en spesiell ${script:...}-markør. Biblioteket tolker og kjører den i stedet for bare å rense den."},
+    protect:{en:"Upgrade Commons Text to a fixed version. Never run text-interpolation on untrusted input. Scan code for the vulnerable calls.",es:"Actualiza Commons Text a una versión corregida. Nunca interpoles texto de entrada no confiable. Escanea el código en busca de las llamadas vulnerables.",no:"Oppgrader Commons Text til en rettet versjon. Kjør aldri tekstinterpolasjon på upålitelig inndata. Skann koden etter de sårbare kallene."},
+    example:{en:"Like a spell-checker that, if your sentence contains a hidden instruction, carries it out instead of just fixing your grammar.",es:"Como un corrector que, si tu frase lleva una instrucción oculta, la ejecuta en vez de solo corregir la gramática.",no:"Som en stavekontroll som, hvis setningen din har en skjult instruks, utfører den i stedet for bare å rette grammatikken."}},
+
+  {cve:"CVE-2018-7600",name:"Drupalgeddon2",year:2018,cvss:9.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Drupal content management system",es:"Gestor de contenidos Drupal",no:"Innholdssystemet Drupal"},
+    what:{en:"A flaw in the Drupal website platform let attackers run code on any unpatched site just by sending a crafted form request.",es:"Un fallo en la plataforma web Drupal permitía ejecutar código en cualquier sitio sin parchear solo con enviar una petición de formulario manipulada.",no:"En feil i nettstedsplattformen Drupal lot angripere kjøre kode på ethvert uoppdatert nettsted bare ved å sende en manipulert skjemaforespørsel."},
+    attack:{en:"Hidden form fields weren't properly cleaned, so the attacker tucks code into one and Drupal executes it while building the page.",es:"Campos de formulario ocultos no se limpiaban bien, así que el atacante mete código en uno y Drupal lo ejecuta al construir la página.",no:"Skjulte skjemafelt ble ikke renset skikkelig, så angriperen gjemmer kode i ett og Drupal kjører den mens siden bygges."},
+    protect:{en:"Update Drupal promptly. Use a web firewall. Check hacked sites for planted scripts and crypto-miners.",es:"Actualiza Drupal rápido. Usa un firewall web. Revisa los sitios hackeados por scripts y mineros de cripto instalados.",no:"Oppdater Drupal raskt. Bruk en web-brannmur. Sjekk hackede nettsteder for plantede skript og krypto-gravere."},
+    example:{en:"Like a form with an invisible 'notes' line the clerk reads and acts on — so you scribble 'open the till' where no one looks.",es:"Como un formulario con una línea de 'notas' invisible que el empleado lee y cumple — así garabateas 'abre la caja' donde nadie mira.",no:"Som et skjema med en usynlig 'notat'-linje funksjonæren leser og følger — så du klotrer 'åpne kassa' der ingen ser."}},
+
+  {cve:"CVE-2024-4577",name:"PHP CGI Injection",year:2024,cvss:9.8,kev:true,
+    type:{en:"Argument Injection → RCE",es:"Inyección de argumentos → RCE",no:"Argumentinjeksjon → RCE"},
+    affects:{en:"PHP on Windows (CGI mode)",es:"PHP en Windows (modo CGI)",no:"PHP på Windows (CGI-modus)"},
+    what:{en:"A flaw in how PHP runs on Windows let attackers slip extra options into the program and run their own code on the web server.",es:"Un fallo en cómo PHP se ejecuta en Windows permitía colar opciones extra en el programa y ejecutar código propio en el servidor web.",no:"En feil i hvordan PHP kjører på Windows lot angripere snike ekstra valg inn i programmet og kjøre egen kode på webserveren."},
+    attack:{en:"Using a quirk in how Windows handles certain characters, the attacker turns part of a web request into command-line options for PHP.",es:"Aprovechando una peculiaridad de cómo Windows maneja ciertos caracteres, el atacante convierte parte de una petición en opciones de línea de comandos para PHP.",no:"Ved å utnytte en særegenhet i hvordan Windows håndterer visse tegn gjør angriperen deler av en web-forespørsel om til kommandolinjevalg for PHP."},
+    protect:{en:"Update PHP. Avoid the old CGI mode. Use a web firewall to block suspicious request characters.",es:"Actualiza PHP. Evita el viejo modo CGI. Usa un firewall web para bloquear caracteres de petición sospechosos.",no:"Oppdater PHP. Unngå den gamle CGI-modusen. Bruk en web-brannmur til å blokkere mistenkelige forespørselstegn."},
+    example:{en:"Like handing a cook your order, but sneaking '— and also unlock the storeroom' onto the ticket in a way the kitchen obeys.",es:"Como darle tu pedido al cocinero, pero colando '— y también abre el almacén' en la comanda de modo que la cocina obedece.",no:"Som å gi kokken bestillingen din, men snike '— og lås også opp lageret' inn på lappen på en måte kjøkkenet adlyder."}},
+
+  {cve:"CVE-2023-38831",name:"WinRAR Spoofing",year:2023,cvss:7.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"WinRAR archive software on Windows",es:"Software de archivos WinRAR en Windows",no:"Arkivprogrammet WinRAR på Windows"},
+    what:{en:"A flaw in the popular WinRAR tool let a booby-trapped archive run malware when you opened what looked like a harmless file inside it.",es:"Un fallo en la popular herramienta WinRAR hacía que un archivo trampa ejecutara malware al abrir lo que parecía un archivo inofensivo dentro.",no:"En feil i det populære WinRAR-verktøyet lot et manipulert arkiv kjøre skadevare når du åpnet det som så ut som en harmløs fil inni."},
+    attack:{en:"The archive hides a malicious script beside a decoy file with the same name. Double-clicking the decoy runs the script instead.",es:"El archivo oculta un script malicioso junto a un señuelo con el mismo nombre. Al hacer doble clic en el señuelo se ejecuta el script.",no:"Arkivet gjemmer et ondsinnet skript ved siden av en lokkefil med samme navn. Dobbeltklikk på lokkefilen kjører skriptet i stedet."},
+    protect:{en:"Update WinRAR. Don't open archives from unknown sources. Be wary of files sent in online forums and chats.",es:"Actualiza WinRAR. No abras archivos de fuentes desconocidas. Desconfía de archivos enviados en foros y chats.",no:"Oppdater WinRAR. Ikke åpne arkiver fra ukjente kilder. Vær skeptisk til filer sendt i nettforum og chatter."},
+    example:{en:"Like a folder with two sheets stapled together — you tap the holiday photo, but the hidden page behind it is what springs to life.",es:"Como una carpeta con dos hojas grapadas — tocas la foto de vacaciones, pero la página oculta detrás es la que cobra vida.",no:"Som en mappe med to ark stiftet sammen — du trykker på feriebildet, men det skjulte arket bak er det som våkner til liv."}},
+
+  {cve:"CVE-2017-11882",name:"Office Equation Editor",year:2017,cvss:7.8,kev:true,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Microsoft Office Equation Editor",es:"Editor de ecuaciones de Microsoft Office",no:"Microsoft Office formelredigering"},
+    what:{en:"A 17-year-old bug in an Office math tool let a malicious document run malware the moment you opened it — no macros needed.",es:"Un error de 17 años en una herramienta matemática de Office permitía que un documento malicioso ejecutara malware al abrirlo — sin macros.",no:"En 17 år gammel feil i et Office-matteverktøy lot et ondsinnet dokument kjøre skadevare i det du åpnet det — uten makroer."},
+    attack:{en:"The document embeds a crafted equation object that overflows the old tool's memory and launches the attacker's program.",es:"El documento incrusta un objeto de ecuación manipulado que desborda la memoria de la vieja herramienta y lanza el programa del atacante.",no:"Dokumentet bygger inn et manipulert formelobjekt som overfyller det gamle verktøyets minne og starter angriperens program."},
+    protect:{en:"Install Office updates. Disable or remove the old Equation Editor. Open unexpected documents in Protected View.",es:"Instala las actualizaciones de Office. Desactiva o elimina el viejo Editor de ecuaciones. Abre documentos inesperados en Vista protegida.",no:"Installer Office-oppdateringer. Deaktiver eller fjern den gamle formelredigeringen. Åpne uventede dokumenter i Beskyttet visning."},
+    example:{en:"Like a pop-up book where one old illustration is wired to a trap — opening to that page quietly triggers it.",es:"Como un libro desplegable donde una vieja ilustración está conectada a una trampa — abrir esa página la activa en silencio.",no:"Som en popup-bok der én gammel illustrasjon er koblet til en felle — å åpne den siden utløser den stille."}},
+
+  {cve:"CVE-2017-5753",name:"Spectre",year:2017,cvss:5.6,kev:false,
+    type:{en:"Hardware Side-channel",es:"Canal lateral de hardware",no:"Maskinvare-sidekanal"},
+    affects:{en:"Nearly all modern CPUs",es:"Casi todos los procesadores modernos",no:"Nesten alle moderne prosessorer"},
+    what:{en:"A design flaw in how processors guess ahead to work faster let programs secretly read memory they shouldn't — even passwords in other apps.",es:"Un fallo de diseño en cómo los procesadores adivinan para ir más rápido permitía leer en secreto memoria prohibida — incluso contraseñas de otras apps.",no:"En designfeil i hvordan prosessorer gjetter fremover for å jobbe raskere lot programmer i hemmelighet lese minne de ikke skulle — selv passord i andre apper."},
+    attack:{en:"The attacker tricks the chip into briefly fetching secret data during its 'guesses', then measures tiny timing clues to recover it.",es:"El atacante engaña al chip para que busque datos secretos durante sus 'conjeturas', y luego mide diminutas pistas de tiempo para recuperarlos.",no:"Angriperen lurer brikken til kort å hente hemmelige data under 'gjetningene', og måler så bittesmå tidshint for å gjenskape dem."},
+    protect:{en:"Install CPU microcode and operating-system updates. Keep browsers current, as they added specific defences.",es:"Instala el microcódigo del CPU y las actualizaciones del sistema operativo. Mantén los navegadores al día, pues añadieron defensas específicas.",no:"Installer CPU-mikrokode og operativsystemoppdateringer. Hold nettlesere oppdatert, siden de la til egne forsvar."},
+    example:{en:"Like a cashier who starts preparing your 'probable' order early — a clever watcher learns your secret just by timing the kitchen.",es:"Como un cajero que empieza a preparar tu pedido 'probable' antes — un observador astuto adivina tu secreto solo cronometrando la cocina.",no:"Som en kasserer som begynner å lage din 'sannsynlige' bestilling tidlig — en smart observatør lærer hemmeligheten din bare ved å ta tiden på kjøkkenet."}},
+
+  {cve:"CVE-2017-5754",name:"Meltdown",year:2017,cvss:5.6,kev:false,
+    type:{en:"Hardware Side-channel",es:"Canal lateral de hardware",no:"Maskinvare-sidekanal"},
+    affects:{en:"Most Intel CPUs (2017 era)",es:"La mayoría de CPUs Intel (época 2017)",no:"De fleste Intel-CPU-er (2017-tiden)"},
+    what:{en:"A chip flaw let an ordinary program read the computer's most protected memory — melting the wall between apps and the core system.",es:"Un fallo del chip permitía que un programa normal leyera la memoria más protegida del equipo — derritiendo el muro entre las apps y el sistema central.",no:"En brikkefeil lot et vanlig program lese datamaskinens mest beskyttede minne — og smeltet veggen mellom apper og kjernesystemet."},
+    attack:{en:"The program races to read forbidden memory before the chip notices, then recovers the data through timing measurements.",es:"El programa corre a leer memoria prohibida antes de que el chip lo note, y luego recupera los datos midiendo tiempos.",no:"Programmet kappløper for å lese forbudt minne før brikken merker det, og gjenskaper så dataene gjennom tidsmålinger."},
+    protect:{en:"Install operating-system and firmware updates. Keep cloud servers patched, as shared machines were especially at risk.",es:"Instala actualizaciones del sistema operativo y del firmware. Mantén parcheados los servidores en la nube, pues las máquinas compartidas corrían más riesgo.",no:"Installer operativsystem- og fastvareoppdateringer. Hold skyservere oppdatert, siden delte maskiner var spesielt utsatt."},
+    example:{en:"Like a guard who turns the key before checking your pass — for one instant the vault is open, and a quick eye memorises what's inside.",es:"Como un guardia que gira la llave antes de revisar tu pase — por un instante la bóveda se abre, y un ojo rápido memoriza lo que hay dentro.",no:"Som en vakt som vrir om nøkkelen før han sjekker passet ditt — et øyeblikk står hvelvet åpent, og et kjapt blikk husker hva som er inni."}},
+
+  {cve:"CVE-2017-13077",name:"KRACK (Wi-Fi WPA2)",year:2017,cvss:6.8,kev:false,
+    type:{en:"Protocol Weakness",es:"Debilidad de protocolo",no:"Protokollsvakhet"},
+    affects:{en:"WPA2 Wi-Fi encryption",es:"Cifrado Wi-Fi WPA2",no:"WPA2 Wi-Fi-kryptering"},
+    what:{en:"A flaw in the WPA2 standard that secures Wi-Fi let a nearby attacker eavesdrop on traffic that was supposed to be encrypted.",es:"Un fallo en el estándar WPA2 que protege el Wi-Fi permitía a un atacante cercano espiar el tráfico que debía ir cifrado.",no:"En feil i WPA2-standarden som sikrer Wi-Fi lot en nærliggende angriper avlytte trafikk som skulle vært kryptert."},
+    attack:{en:"By replaying a step of the Wi-Fi handshake, the attacker resets the encryption key to a known value and reads the data.",es:"Al repetir un paso del saludo Wi-Fi, el atacante reinicia la clave de cifrado a un valor conocido y lee los datos.",no:"Ved å spille av et steg i Wi-Fi-håndtrykket på nytt nullstiller angriperen krypteringsnøkkelen til en kjent verdi og leser dataene."},
+    protect:{en:"Update your devices and router. Prefer WPA3 where available. Use HTTPS and a VPN so data stays encrypted anyway.",es:"Actualiza tus dispositivos y router. Prefiere WPA3 si está disponible. Usa HTTPS y una VPN para que los datos sigan cifrados.",no:"Oppdater enhetene og ruteren din. Foretrekk WPA3 der det finnes. Bruk HTTPS og en VPN så dataene uansett er kryptert."},
+    example:{en:"Like a secret handshake you can be tricked into repeating — and each repeat quietly resets the lock back to '0000'.",es:"Como un apretón secreto que te pueden engañar para repetir — y cada repetición reinicia la cerradura a '0000'.",no:"Som et hemmelig håndtrykk du kan lures til å gjenta — og hver gjentakelse nullstiller låsen tilbake til '0000'."}},
+
+  {cve:"CVE-2015-0235",name:"GHOST (glibc)",year:2015,cvss:9.8,kev:false,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"glibc gethostbyname on Linux",es:"glibc gethostbyname en Linux",no:"glibc gethostbyname på Linux"},
+    what:{en:"A flaw in a core Linux function that looks up computer names let attackers crash or take over services by sending an overly long name.",es:"Un fallo en una función central de Linux que busca nombres de equipos permitía colgar o tomar servicios enviando un nombre demasiado largo.",no:"En feil i en sentral Linux-funksjon som slår opp maskinnavn lot angripere krasje eller overta tjenester ved å sende et altfor langt navn."},
+    attack:{en:"The attacker supplies a crafted hostname that overflows a fixed-size memory buffer, letting them steer the program.",es:"El atacante da un nombre de host manipulado que desborda un búfer de memoria de tamaño fijo, permitiéndole dirigir el programa.",no:"Angriperen oppgir et manipulert vertsnavn som overfyller en fast minnebuffer, slik at de kan styre programmet."},
+    protect:{en:"Update glibc and restart affected services. Keep Linux servers on a regular patch cycle.",es:"Actualiza glibc y reinicia los servicios afectados. Mantén los servidores Linux en un ciclo de parches regular.",no:"Oppdater glibc og start berørte tjenester på nytt. Hold Linux-servere på en jevnlig oppdateringssyklus."},
+    example:{en:"Like a guestbook with room for 20 letters — write a 200-letter name and the overflow scribbles over the instructions on the next page.",es:"Como un libro de visitas con espacio para 20 letras — escribe un nombre de 200 y el exceso tacha las instrucciones de la página siguiente.",no:"Som en gjestebok med plass til 20 bokstaver — skriv et navn på 200, og det som renner over klusser til instruksjonene på neste side."}},
+
+  {cve:"CVE-2015-1538",name:"Stagefright",year:2015,cvss:9.8,kev:false,
+    type:{en:"Remote Code Execution",es:"Ejecución remota de código",no:"Fjernkjøring av kode"},
+    affects:{en:"Android media processing",es:"Procesamiento de medios de Android",no:"Androids mediebehandling"},
+    what:{en:"A flaw in how Android handles video messages let attackers hack a phone by simply sending it a booby-trapped MMS — sometimes before you even opened it.",es:"Un fallo en cómo Android maneja los mensajes de vídeo permitía hackear un teléfono con solo enviarle un MMS trampa — a veces antes de abrirlo.",no:"En feil i hvordan Android håndterer videomeldinger lot angripere hacke en telefon bare ved å sende et manipulert MMS — noen ganger før du åpnet det."},
+    attack:{en:"The malicious video is processed automatically to make a preview. That processing overflows memory and runs the attacker's code.",es:"El vídeo malicioso se procesa solo para hacer una vista previa. Ese procesamiento desborda la memoria y ejecuta el código del atacante.",no:"Den ondsinnede videoen behandles automatisk for å lage en forhåndsvisning. Den behandlingen overfyller minnet og kjører angriperens kode."},
+    protect:{en:"Keep Android security updates current. Turn off auto-download of MMS in your messaging app. Use a maintained phone.",es:"Mantén las actualizaciones de seguridad de Android. Desactiva la descarga automática de MMS en tu app de mensajes. Usa un teléfono con soporte.",no:"Hold Android-sikkerhetsoppdateringene oppdatert. Slå av automatisk nedlasting av MMS i meldingsappen. Bruk en telefon som vedlikeholdes."},
+    example:{en:"Like a postcard that develops its own photo the instant it reaches your mailbox — and the chemicals are rigged to pop the lock.",es:"Como una postal que revela su propia foto en cuanto llega a tu buzón — y los químicos están trucados para abrir la cerradura.",no:"Som et postkort som fremkaller sitt eget bilde straks det når postkassen din — og kjemikaliene er rigget til å sprenge låsen."}},
+
+  {cve:"CVE-2017-0781",name:"BlueBorne",year:2017,cvss:8.8,kev:false,
+    type:{en:"Remote Code Execution (Bluetooth)",es:"Ejecución remota (Bluetooth)",no:"Fjernkjøring (Bluetooth)"},
+    affects:{en:"Android Bluetooth stack",es:"Pila Bluetooth de Android",no:"Androids Bluetooth-stakk"},
+    what:{en:"A flaw let attackers take over a phone over the air through Bluetooth — with no pairing, no tap, and no sign to the victim.",es:"Un fallo permitía tomar un teléfono por el aire mediante Bluetooth — sin emparejar, sin tocar nada y sin aviso a la víctima.",no:"En feil lot angripere overta en telefon trådløst via Bluetooth — uten paring, uten trykk og uten tegn til offeret."},
+    attack:{en:"The attacker only needs Bluetooth switched on nearby. A crafted connection request corrupts memory and runs their code silently.",es:"Al atacante solo le hace falta el Bluetooth encendido cerca. Una solicitud de conexión manipulada corrompe la memoria y ejecuta su código en silencio.",no:"Angriperen trenger bare at Bluetooth er på i nærheten. En manipulert tilkoblingsforespørsel korrumperer minnet og kjører koden deres stille."},
+    protect:{en:"Install security updates. Turn Bluetooth off when you don't need it. Keep devices that no longer get updates offline.",es:"Instala las actualizaciones de seguridad. Apaga el Bluetooth cuando no lo uses. Mantén offline los dispositivos sin actualizaciones.",no:"Installer sikkerhetsoppdateringer. Slå av Bluetooth når du ikke trenger det. Hold enheter som ikke lenger får oppdateringer offline."},
+    example:{en:"Like a lock that opens to a radio whistle from across the street — the thief never touches the door and you never hear a thing.",es:"Como una cerradura que se abre con un silbido de radio desde la acera de enfrente — el ladrón no toca la puerta y tú no oyes nada.",no:"Som en lås som åpnes av en radiofløyt fra andre siden av gata — tyven rører aldri døra, og du hører ingenting."}},
+
+  {cve:"CVE-2023-22515",name:"Confluence Broken Access",year:2023,cvss:10.0,kev:true,
+    type:{en:"Broken Access Control",es:"Control de acceso roto",no:"Brutt tilgangskontroll"},
+    affects:{en:"Atlassian Confluence Data Center & Server",es:"Atlassian Confluence Data Center y Server",no:"Atlassian Confluence Data Center og Server"},
+    what:{en:"A flaw let attackers reach a hidden setup page and create their own administrator account on Confluence team wikis.",es:"Un fallo permitía llegar a una página de configuración oculta y crear una cuenta de administrador propia en los wikis de equipo Confluence.",no:"En feil lot angripere nå en skjult oppsettside og opprette sin egen administratorkonto på Confluence team-wikier."},
+    attack:{en:"By tweaking a request, the attacker re-enables the initial setup mode and registers a new admin, then owns the whole site.",es:"Modificando una petición, el atacante reactiva el modo de configuración inicial y registra un nuevo admin, quedándose con todo el sitio.",no:"Ved å endre en forespørsel gjenaktiverer angriperen det første oppsettsmodus og registrerer en ny admin, og eier så hele nettstedet."},
+    protect:{en:"Patch Confluence. Put it behind a login or VPN. Review the admin user list for accounts you didn't create.",es:"Parchea Confluence. Ponlo tras un login o VPN. Revisa la lista de administradores por cuentas que no creaste.",no:"Oppdater Confluence. Sett det bak innlogging eller VPN. Gjennomgå administratorlisten for kontoer du ikke opprettet."},
+    example:{en:"Like discovering the 'grand opening' sign-up sheet for managers is still on the wall years later — so you add your own name.",es:"Como descubrir que la hoja de inscripción de gerentes de la 'gran apertura' sigue en la pared años después — así añades tu nombre.",no:"Som å oppdage at 'åpningsdag'-påmeldingsarket for ledere fortsatt henger på veggen år etter — så du legger til ditt eget navn."}}
+];
+
+/* ---------- i18n UI strings ---------- */
+const I18N = {
+  en:{"nav.main":"Main","nav.dashboard":"Dashboard","nav.vulns":"Vulnerabilities","nav.trending":"Trending Today","nav.live":"Live Feed","nav.help":"Help","nav.learn":"Learn the Basics","nav.about":"About","foot.tracked":"tracked",
+    "search.ph":"Search vulnerabilities…","dash.title":"Threat Dashboard","dash.sub":"Live overview of the most dangerous vulnerabilities, ranked by risk.","dash.trendTitle":"Likely in the news today","dash.topTitle":"Top risks right now",
+    "vulns.title":"Vulnerabilities","vulns.sub":"Every tracked vulnerability, ranked from most to least dangerous. Click any row to learn more.",
+    "filter.all":"All","filter.crit":"Critical","filter.high":"High","filter.med":"Medium","filter.low":"Low",
+    "trend.title":"Trending Today","trend.sub":"Vulnerabilities most likely to be discussed in the news today — actively exploited and high impact.",
+    "live.title":"Live CVE Feed","live.sub":"The newest vulnerabilities published to public databases, fetched in real time.","live.refresh":"Refresh",
+    "learn.title":"Learn the Basics","learn.sub":"Cybersecurity in plain words. No jargon — just the ideas that matter.",
+    "about.title":"About FM Cybersecurity","foot.made":"Built as a learning project","foot.edu":"Educational use only",
+    "col.rank":"#","col.vuln":"Vulnerability","col.type":"Type","col.affects":"Affects","col.sev":"Severity","col.score":"Danger","col.year":"Year",
+    "d.what":"What it is","d.affects":"What it affects","d.attack":"How attackers use it","d.protect":"How to protect yourself","d.example":"Easy example","d.exploited":"Actively exploited",
+    "live.loading":"Fetching the latest CVEs…","live.ok":"Live data loaded","live.fail":"Could not reach the live feed — showing recent tracked vulnerabilities instead.","live.published":"Published","noresult":"No vulnerabilities match your search.",
+    "nav.tools":"Tools & Resources","tools.title":"Tools & Resources","tools.sub":"Trusted security tools and free resources to go deeper and protect yourself.","tools.note":"These are independent third-party links for learning. FM Cybersecurity is not affiliated with them.","tools.visit":"Visit",
+    "live.title":"Live & Latest Vulnerabilities","live.sub":"A dated snapshot of what's being exploited right now, plus a real-time feed.","live.refresh":"Check live","live.offline":"Real-time fetch is blocked on the shared link — open the file on your computer for a live connection. The snapshot above is current.","live.rtTitle":"Real-time feed","snap.title":"Being exploited right now","snap.note":"Snapshot from the CISA Known Exploited Vulnerabilities (KEV) catalog.","snap.updated":"Updated 21 Dec 2026","snap.updatedPrefix":"Updated","snap.status":"Status","snap.added":"Added"},
+  es:{"nav.main":"Principal","nav.dashboard":"Panel","nav.vulns":"Vulnerabilidades","nav.trending":"Tendencia hoy","nav.live":"Feed en vivo","nav.help":"Ayuda","nav.learn":"Aprende lo básico","nav.about":"Acerca de","foot.tracked":"rastreadas",
+    "search.ph":"Buscar vulnerabilidades…","dash.title":"Panel de amenazas","dash.sub":"Vista en vivo de las vulnerabilidades más peligrosas, ordenadas por riesgo.","dash.trendTitle":"Probable en las noticias hoy","dash.topTitle":"Mayores riesgos ahora",
+    "vulns.title":"Vulnerabilidades","vulns.sub":"Todas las vulnerabilidades rastreadas, de la más a la menos peligrosa. Haz clic en una fila para saber más.",
+    "filter.all":"Todas","filter.crit":"Crítica","filter.high":"Alta","filter.med":"Media","filter.low":"Baja",
+    "trend.title":"Tendencia hoy","trend.sub":"Las vulnerabilidades con más probabilidad de salir en las noticias hoy — explotadas activamente y de alto impacto.",
+    "live.title":"Feed de CVE en vivo","live.sub":"Las vulnerabilidades más nuevas publicadas en bases de datos públicas, en tiempo real.","live.refresh":"Actualizar",
+    "learn.title":"Aprende lo básico","learn.sub":"Ciberseguridad en palabras sencillas. Sin jerga — solo las ideas que importan.",
+    "about.title":"Acerca de FM Cybersecurity","foot.made":"Creado como proyecto de aprendizaje","foot.edu":"Solo uso educativo",
+    "col.rank":"#","col.vuln":"Vulnerabilidad","col.type":"Tipo","col.affects":"Afecta a","col.sev":"Gravedad","col.score":"Peligro","col.year":"Año",
+    "d.what":"Qué es","d.affects":"A qué afecta","d.attack":"Cómo lo usan los atacantes","d.protect":"Cómo protegerte","d.example":"Ejemplo sencillo","d.exploited":"Explotada activamente",
+    "live.loading":"Obteniendo los CVE más recientes…","live.ok":"Datos en vivo cargados","live.fail":"No se pudo acceder al feed en vivo — mostrando vulnerabilidades recientes rastreadas.","live.published":"Publicado","noresult":"Ninguna vulnerabilidad coincide con tu búsqueda.",
+    "nav.tools":"Herramientas y recursos","tools.title":"Herramientas y recursos","tools.sub":"Herramientas de seguridad confiables y recursos gratuitos para profundizar y protegerte.","tools.note":"Son enlaces independientes de terceros para aprender. FM Cybersecurity no está afiliada a ellos.","tools.visit":"Visitar",
+    "live.title":"Vulnerabilidades en vivo y recientes","live.sub":"Una instantánea fechada de lo que se explota ahora, más un feed en tiempo real.","live.refresh":"Comprobar en vivo","live.offline":"La obtención en tiempo real está bloqueada en el enlace compartido — abre el archivo en tu ordenador para una conexión en vivo. La instantánea de arriba está actualizada.","live.rtTitle":"Feed en tiempo real","snap.title":"Explotadas ahora mismo","snap.note":"Instantánea del catálogo de Vulnerabilidades Explotadas Conocidas (KEV) de CISA.","snap.updated":"Actualizado 21 dic 2026","snap.updatedPrefix":"Actualizado","snap.status":"Estado","snap.added":"Añadida"},
+  no:{"nav.main":"Hoved","nav.dashboard":"Dashbord","nav.vulns":"Sårbarheter","nav.trending":"Aktuelt i dag","nav.live":"Sanntidsflyt","nav.help":"Hjelp","nav.learn":"Lær det grunnleggende","nav.about":"Om","foot.tracked":"sporet",
+    "search.ph":"Søk i sårbarheter…","dash.title":"Trusseldashbord","dash.sub":"Sanntidsoversikt over de farligste sårbarhetene, rangert etter risiko.","dash.trendTitle":"Trolig i nyhetene i dag","dash.topTitle":"Største risikoer nå",
+    "vulns.title":"Sårbarheter","vulns.sub":"Alle sporede sårbarheter, rangert fra farligst til minst farlig. Klikk på en rad for å lære mer.",
+    "filter.all":"Alle","filter.crit":"Kritisk","filter.high":"Høy","filter.med":"Middels","filter.low":"Lav",
+    "trend.title":"Aktuelt i dag","trend.sub":"Sårbarhetene som mest sannsynlig omtales i nyhetene i dag — aktivt utnyttet og med stor effekt.",
+    "live.title":"CVE-sanntidsflyt","live.sub":"De nyeste sårbarhetene publisert i offentlige databaser, hentet i sanntid.","live.refresh":"Oppdater",
+    "learn.title":"Lær det grunnleggende","learn.sub":"Datasikkerhet i enkle ord. Ingen sjargong — bare det som betyr noe.",
+    "about.title":"Om FM Cybersecurity","foot.made":"Laget som et læringsprosjekt","foot.edu":"Kun til opplæring",
+    "col.rank":"#","col.vuln":"Sårbarhet","col.type":"Type","col.affects":"Rammer","col.sev":"Alvorlighet","col.score":"Fare","col.year":"År",
+    "d.what":"Hva det er","d.affects":"Hva det rammer","d.attack":"Hvordan angripere bruker det","d.protect":"Slik beskytter du deg","d.example":"Enkelt eksempel","d.exploited":"Aktivt utnyttet",
+    "live.loading":"Henter de nyeste CVE-ene…","live.ok":"Sanntidsdata lastet","live.fail":"Fikk ikke kontakt med sanntidsflyten — viser nylig sporede sårbarheter i stedet.","live.published":"Publisert","noresult":"Ingen sårbarheter passer søket ditt.",
+    "nav.tools":"Verktøy og ressurser","tools.title":"Verktøy og ressurser","tools.sub":"Pålitelige sikkerhetsverktøy og gratis ressurser for å lære mer og beskytte deg.","tools.note":"Dette er uavhengige tredjepartslenker for læring. FM Cybersecurity er ikke tilknyttet dem.","tools.visit":"Besøk",
+    "live.title":"Sårbarheter live og nyeste","live.sub":"Et datert øyeblikksbilde av det som utnyttes nå, pluss en sanntidsflyt.","live.refresh":"Sjekk live","live.offline":"Sanntidshenting er blokkert på den delte lenken — åpne filen på datamaskinen din for en live tilkobling. Øyeblikksbildet over er oppdatert.","live.rtTitle":"Sanntidsflyt","snap.title":"Utnyttes akkurat nå","snap.note":"Øyeblikksbilde fra CISAs katalog over kjente utnyttede sårbarheter (KEV).","snap.updated":"Oppdatert 21. des. 2026","snap.updatedPrefix":"Oppdatert","snap.status":"Status","snap.added":"Lagt til"}
+};
+
+const ABOUT = {
+  en:"FM Cybersecurity is a friendly vulnerability tracker that turns scary security news into plain language. It ranks the most dangerous vulnerabilities, explains what each one is, what it affects, how attackers use it, and how to protect yourself — with an easy example for every entry. It was built as a gift and a learning project, inspired by the clean, modern look of security operations dashboards. Severity follows the industry CVSS scale, boosted when a vulnerability is known to be actively exploited in the real world.",
+  es:"FM Cybersecurity es un rastreador de vulnerabilidades amigable que convierte las noticias de seguridad en lenguaje claro. Ordena las vulnerabilidades más peligrosas, explica qué es cada una, a qué afecta, cómo la usan los atacantes y cómo protegerte — con un ejemplo sencillo en cada ficha. Se creó como regalo y proyecto de aprendizaje, inspirado en el aspecto limpio y moderno de los paneles de operaciones de seguridad. La gravedad sigue la escala CVSS del sector, aumentada cuando se sabe que una vulnerabilidad se explota activamente en el mundo real.",
+  no:"FM Cybersecurity er en vennlig sårbarhetssporer som gjør skumle sikkerhetsnyheter om til klart språk. Den rangerer de farligste sårbarhetene, forklarer hva hver enkelt er, hva den rammer, hvordan angripere bruker den og hvordan du beskytter deg — med et enkelt eksempel for hver oppføring. Den ble laget som en gave og et læringsprosjekt, inspirert av det rene, moderne utseendet til sikkerhetsdashbord. Alvorlighet følger bransjens CVSS-skala, forsterket når en sårbarhet er kjent for å bli aktivt utnyttet i virkeligheten."
+};
+
+const LEARN = {
+  en:[["🔑","Strong & unique passwords","Reusing one password everywhere means one leak unlocks everything. Use a password manager and a different password per site."],
+      ["📲","Two-factor authentication","A second step (a code or tap on your phone) stops attackers even if they steal your password. Turn it on everywhere you can."],
+      ["🎣","Phishing","Fake emails and texts trick you into giving up passwords or clicking malware. Slow down, check the sender, and never trust urgency."],
+      ["🔄","Keep software updated","Most attacks reuse known bugs that already have fixes. Updating your apps and phone is the single easiest protection."],
+      ["🧩","Patch & CVE","A 'CVE' is a public ID for one specific vulnerability. A 'patch' is the fix. Attackers race to exploit CVEs before everyone patches."],
+      ["📊","CVSS score","A 0–10 danger rating. 9–10 is critical, 7–8.9 high, 4–6.9 medium, below 4 low. It measures how bad a flaw is if abused."],
+      ["🦠","Ransomware","Malware that locks your files and demands payment. Good backups you keep offline are the best way to survive it."],
+      ["🧱","Least privilege","Give every account only the access it truly needs. If one is hacked, the damage stays small."]],
+  es:[["🔑","Contraseñas fuertes y únicas","Reusar una contraseña significa que una filtración lo abre todo. Usa un gestor de contraseñas y una distinta por sitio."],
+      ["📲","Autenticación en dos pasos","Un segundo paso (un código o toque en el móvil) detiene a los atacantes aunque roben tu contraseña. Actívala donde puedas."],
+      ["🎣","Phishing","Correos y mensajes falsos te engañan para robar contraseñas o que hagas clic en malware. Ve despacio, revisa el remitente y desconfía de la prisa."],
+      ["🔄","Mantén el software actualizado","La mayoría de ataques reusan fallos ya conocidos que tienen solución. Actualizar es la protección más fácil."],
+      ["🧩","Parche y CVE","Un 'CVE' es un identificador público de una vulnerabilidad concreta. Un 'parche' es la corrección. Los atacantes corren para explotarlos antes de que todos parcheen."],
+      ["📊","Puntuación CVSS","Una nota de peligro del 0 al 10. 9–10 crítica, 7–8,9 alta, 4–6,9 media, menos de 4 baja. Mide lo grave que es un fallo."],
+      ["🦠","Ransomware","Malware que bloquea tus archivos y pide un pago. Buenas copias de seguridad fuera de línea son la mejor forma de sobrevivir."],
+      ["🧱","Mínimo privilegio","Da a cada cuenta solo el acceso que necesita. Si una es hackeada, el daño queda pequeño."]],
+  no:[["🔑","Sterke og unike passord","Å gjenbruke ett passord gjør at én lekkasje låser opp alt. Bruk en passordbehandler og ulikt passord per nettsted."],
+      ["📲","Tofaktorautentisering","Et ekstra steg (en kode eller et trykk på mobilen) stopper angripere selv om de stjeler passordet ditt. Slå det på overalt du kan."],
+      ["🎣","Phishing","Falske e-poster og meldinger lurer deg til å gi fra deg passord eller klikke på skadevare. Ta det rolig, sjekk avsenderen, og stol aldri på hastverk."],
+      ["🔄","Hold programvaren oppdatert","De fleste angrep gjenbruker kjente feil som allerede er rettet. Å oppdatere apper og mobil er den enkleste beskyttelsen."],
+      ["🧩","Oppdatering & CVE","En 'CVE' er en offentlig ID for én bestemt sårbarhet. En 'patch' er rettelsen. Angripere kappes om å utnytte CVE-er før alle oppdaterer."],
+      ["📊","CVSS-score","En fareskala fra 0–10. 9–10 er kritisk, 7–8,9 høy, 4–6,9 middels, under 4 lav. Den måler hvor ille en feil er hvis den misbrukes."],
+      ["🦠","Løsepengevirus","Skadevare som låser filene dine og krever betaling. Gode sikkerhetskopier du har offline er den beste måten å overleve det på."],
+      ["🧱","Minste privilegium","Gi hver konto bare tilgangen den faktisk trenger. Blir én hacket, holder skaden seg liten."]]
+};
+
+/* ---------- state ---------- */
+let LANG = localStorage.getItem('fm_lang') || 'en';
+let THEME = localStorage.getItem('fm_theme') || 'light';
+let FILTER = 'all';
+let SEARCH = '';
+let VIEW = 'dashboard';
+
+/* ---------- helpers ---------- */
+const $ = s=>document.querySelector(s);
+const $$ = s=>document.querySelectorAll(s);
+const t = k => (I18N[LANG][k] ?? I18N.en[k] ?? k);
+const tr = o => (o && (o[LANG] ?? o.en)) || '';
+function dangerScore(v){ return Math.min(10, v.cvss + (v.kev?0.6:0)); }
+function sevClass(c){ if(c>=9)return 'crit'; if(c>=7)return 'high'; if(c>=4)return 'med'; return 'low'; }
+function sevColor(c){ const s=sevClass(c); return getComputedStyle(document.documentElement).getPropertyValue('--'+s).trim(); }
+function sevLabel(c){ const s=sevClass(c); return t('filter.'+s); }
+
+const RANKED = [...DATA].sort((a,b)=>dangerScore(b)-dangerScore(a));
+
+/* ---------- apply language to static [data-i] + placeholders ---------- */
+function applyI18n(){
+  $$('[data-i]').forEach(el=>{ const k=el.getAttribute('data-i'); if(I18N[LANG][k]!==undefined||I18N.en[k]!==undefined) el.textContent=t(k); });
+  $$('[data-ph]').forEach(el=>{ el.placeholder=t(el.getAttribute('data-ph')); });
+  document.documentElement.lang=LANG;
+  $('#aboutText').textContent=ABOUT[LANG];
+}
+
+/* ---------- render ---------- */
+function headRow(cols){ return '<tr>'+cols.map(c=>`<th>${t(c)}</th>`).join('')+'</tr>'; }
+
+function sevPill(score){
+  const c=sevClass(score);
+  return `<span class="sev ${c}"><span class="d"></span>${sevLabel(score)}</span>`;
+}
+function rowHTML(v,i){
+  const s=dangerScore(v);
+  return `<tr data-cve="${v.cve}">
+    <td class="rank">${i+1}</td>
+    <td><div class="vname">${v.name} ${v.kev?'<span class="kev">KEV</span>':''}</div><div class="vcve">${v.cve}</div></td>
+    <td style="color:var(--muted);font-size:12.5px">${tr(v.type)}</td>
+    <td style="color:var(--muted);font-size:12.5px">${tr(v.affects)}</td>
+    <td>${sevPill(s)}</td>
+    <td><span class="score" style="color:${sevColor(s)}">${s.toFixed(1)}</span> <span class="meter"><i style="width:${s*10}%;background:${sevColor(s)}"></i></span></td>
+  </tr>`;
+}
+
+function renderStats(){
+  const total=DATA.length;
+  const crit=DATA.filter(v=>dangerScore(v)>=9).length;
+  const high=DATA.filter(v=>{const s=dangerScore(v);return s>=7&&s<9}).length;
+  const med=DATA.filter(v=>{const s=dangerScore(v);return s>=4&&s<7}).length;
+  const kev=DATA.filter(v=>v.kev).length;
+  const avg=(DATA.reduce((a,v)=>a+dangerScore(v),0)/total).toFixed(1);
+  const cards=[
+    ['col.score&avg',avg,'var(--brand)',t('col.score')+' ⌀'],
+    ['total',total,'var(--muted)',I18N[LANG]['nav.vulns']],
+    ['crit',crit,'var(--crit)',t('filter.crit')],
+    ['high',high,'var(--high)',t('filter.high')],
+    ['med',med,'var(--med)',t('filter.med')],
+    ['kev',kev,'var(--crit)',t('d.exploited')]
+  ];
+  $('#statGrid').innerHTML=cards.map(c=>`<div class="stat"><div class="k"><span class="dot" style="background:${c[2]}"></span>${c[3]}</div><div class="v" style="color:${c[2]!=='var(--muted)'?c[2]:'var(--text)'}">${c[1]}</div></div>`).join('');
+}
+
+function snapColor(sev){ return sevColor(sev==='crit'?9.5:sev==='high'?7.5:5); }
+function snapCard(s){
+  const sev=s.sev||'high', col=snapColor(sev);
+  return `<div class="tcard" data-snap="1" data-id="${s.cve}" data-title="${escapeAttr(s.vendor)}" data-desc="${escapeAttr(txt(s.what))}" style="border-left-color:${col}">
+    <div class="row1"><span class="sev ${sev}"><span class="d"></span>${t('filter.'+sev)}</span> <span class="cve">${s.cve}</span></div>
+    <h4>${s.vendor}</h4>
+    <p>${txt(s.what)}</p>
+  </div>`;
+}
+function trendingList(){
+  // deterministic by day-of-year: rotate through the live KEV list
+  const pool=KEV;
+  const doy=Math.floor((Date.now()-new Date(new Date().getFullYear(),0,0))/86400000);
+  const n=Math.min(4,pool.length), out=[];
+  for(let i=0;i<n;i++){ out.push(pool[(doy+i*3)%pool.length]); }
+  return [...new Set(out)].slice(0,n);
+}
+function renderTrending(){
+  const list=trendingList();
+  const sorted=[...KEV].sort((a,b)=>((b.sev||'high')==='crit')-((a.sev||'high')==='crit'));
+  $('#trendStrip').innerHTML=list.map(snapCard).join('');
+  $('#trendFull').innerHTML=sorted.map(snapCard).join('');
+  $('#trendPill').textContent=KEV.length;
+  $('#trendChip').textContent=list.length;
+}
+
+function renderDash(){
+  $('#dashHead').innerHTML=headRow(['col.rank','col.vuln','col.type','col.sev','col.score']);
+  $('#dashBody').innerHTML=RANKED.slice(0,6).map((v,i)=>`<tr data-cve="${v.cve}">
+    <td class="rank">${i+1}</td>
+    <td><div class="vname">${v.name} ${v.kev?'<span class="kev">KEV</span>':''}</div><div class="vcve">${v.cve}</div></td>
+    <td style="color:var(--muted);font-size:12.5px">${tr(v.type)}</td>
+    <td>${sevPill(dangerScore(v))}</td>
+    <td><span class="score" style="color:${sevColor(dangerScore(v))}">${dangerScore(v).toFixed(1)}</span></td>
+  </tr>`).join('');
+}
+
+function renderVulns(){
+  $('#vulnHead').innerHTML=headRow(['col.rank','col.vuln','col.type','col.affects','col.sev','col.score']);
+  let list=RANKED.filter(v=>{
+    const sc=sevClass(dangerScore(v));
+    if(FILTER!=='all' && sc!==FILTER) return false;
+    if(SEARCH){ const blob=(v.name+' '+v.cve+' '+tr(v.type)+' '+tr(v.affects)+' '+tr(v.what)).toLowerCase(); if(!blob.includes(SEARCH)) return false; }
+    return true;
+  });
+  if(!list.length){ $('#vulnBody').innerHTML=`<tr><td colspan="6"><div class="empty">${t('noresult')}</div></td></tr>`; return; }
+  $('#vulnBody').innerHTML=list.map((v,i)=>rowHTML(v,i)).join('');
+}
+
+function renderLearn(){
+  $('#learnGrid').innerHTML=LEARN[LANG].map(c=>`<div class="lcard"><div class="emoji">${c[0]}</div><h3>${c[1]}</h3><p>${c[2]}</p></div>`).join('');
+}
+
+const RESOURCES=[
+  {name:"FM Cybersecurity",url:"https://fmcybersecurity.com/en/",emoji:"🛡️",
+    tag:{en:"Official site",es:"Sitio oficial",no:"Offisiell side"},
+    desc:{en:"The FM Cybersecurity website — security services, guidance and expertise.",es:"El sitio de FM Cybersecurity — servicios de seguridad, orientación y experiencia.",no:"FM Cybersecurity-nettstedet — sikkerhetstjenester, veiledning og kompetanse."}},
+  {name:"Tenable",url:"https://www.tenable.com/",emoji:"🔍",
+    tag:{en:"Vulnerability scanner",es:"Escáner de vulnerabilidades",no:"Sårbarhetsskanner"},
+    desc:{en:"Industry vulnerability management — scans systems to find weaknesses before attackers do.",es:"Gestión de vulnerabilidades — escanea sistemas para hallar debilidades antes que los atacantes.",no:"Sårbarhetshåndtering — skanner systemer for å finne svakheter før angriperne gjør det."}},
+  {name:"CrowdStrike",url:"https://www.crowdstrike.com/en-us/resources/tech-hub/",emoji:"🦅",
+    tag:{en:"Threat intel",es:"Inteligencia de amenazas",no:"Trusseletterretning"},
+    desc:{en:"Endpoint protection plus a big free library of threat research and security guides.",es:"Protección de endpoints y una gran biblioteca gratuita de investigación de amenazas y guías.",no:"Endepunktbeskyttelse pluss et stort gratis bibliotek med trusselforskning og sikkerhetsguider."}},
+  {name:"Aikido Security",url:"https://www.aikido.dev/",emoji:"🤖",
+    tag:{en:"Code & AI pentest",es:"Pentest de código e IA",no:"Kode- og AI-pentest"},
+    desc:{en:"Developer security platform that scans code and apps for vulnerabilities automatically.",es:"Plataforma de seguridad para desarrolladores que escanea código y apps en busca de vulnerabilidades.",no:"Sikkerhetsplattform for utviklere som skanner kode og apper for sårbarheter automatisk."}},
+  {name:"NVD — National Vulnerability Database",url:"https://nvd.nist.gov/",emoji:"📚",
+    tag:{en:"Free · CVE database",es:"Gratis · Base de CVE",no:"Gratis · CVE-database"},
+    desc:{en:"The US government's free official database of every published CVE — the source behind the Live Feed.",es:"La base de datos oficial y gratuita del gobierno de EE. UU. de cada CVE publicado — la fuente del Feed en vivo.",no:"USAs offisielle, gratis database over hver publiserte CVE — kilden bak Sanntidsflyten."}},
+  {name:"CISA KEV Catalog",url:"https://www.cisa.gov/known-exploited-vulnerabilities-catalog",emoji:"🚨",
+    tag:{en:"Free · Exploited list",es:"Gratis · Lista explotada",no:"Gratis · Utnyttet-liste"},
+    desc:{en:"The official list of vulnerabilities known to be actively exploited right now — what to patch first.",es:"La lista oficial de vulnerabilidades que se explotan activamente ahora — qué parchear primero.",no:"Den offisielle listen over sårbarheter som utnyttes aktivt akkurat nå — hva du bør oppdatere først."}},
+  {name:"Have I Been Pwned",url:"https://haveibeenpwned.com/",emoji:"🔑",
+    tag:{en:"Free · Check yourself",es:"Gratis · Compruébate",no:"Gratis · Sjekk deg selv"},
+    desc:{en:"Enter your email to see if it appeared in a known data breach — then change those passwords.",es:"Introduce tu correo para ver si apareció en una filtración conocida — y cambia esas contraseñas.",no:"Skriv inn e-posten din for å se om den dukket opp i en kjent datalekkasje — og bytt de passordene."}},
+  {name:"MITRE CVE",url:"https://www.cve.org/",emoji:"🗂️",
+    tag:{en:"Free · CVE registry",es:"Gratis · Registro CVE",no:"Gratis · CVE-register"},
+    desc:{en:"The organisation that gives every CVE its unique ID — look up any vulnerability by number.",es:"La organización que da a cada CVE su ID único — busca cualquier vulnerabilidad por número.",no:"Organisasjonen som gir hver CVE sin unike ID — slå opp enhver sårbarhet med nummer."}}
+];
+/* ---------- LATEST snapshot: real CISA KEV additions, 16–18 Dec 2026 ---------- */
+const SNAPSHOT=[
+  {cve:"CVE-2026-131524",vendor:"Cisco Secure Firewall (ASA/FTD)",sev:"crit",date:"2026-12-16",
+    type:{en:"Heap overflow → RCE",es:"Desbordamiento → RCE",no:"Heap-overflyt → RCE"},
+    what:{en:"A memory flaw in Cisco's widely-used firewalls lets attackers run their own code on the device. Actively exploited in the wild.",es:"Un fallo de memoria en los firewalls más usados de Cisco permite ejecutar código propio en el dispositivo. Explotado activamente.",no:"En minnefeil i Ciscos mye brukte brannmurer lar angripere kjøre egen kode på enheten. Aktivt utnyttet."}},
+  {cve:"CVE-2026-120017",vendor:"SAP NetWeaver",sev:"crit",date:"2026-12-16",
+    type:{en:"Signature bypass",es:"Evasión de firma",no:"Signaturomgåelse"},
+    what:{en:"SAP's business platform fails to properly check cryptographic signatures, letting attackers slip past trust controls.",es:"La plataforma de negocio de SAP no verifica bien las firmas criptográficas, permitiendo saltar los controles de confianza.",no:"SAPs forretningsplattform sjekker ikke kryptografiske signaturer riktig, så angripere slipper forbi tillitskontroller."}},
+  {cve:"CVE-2026-142383",vendor:"Fortinet FortiWeb",sev:"high",date:"2026-12-16",
+    type:{en:"Path traversal",es:"Salto de directorio",no:"Katalogtraversering"},
+    what:{en:"Attackers reach files outside the web root on Fortinet's web-application firewall, exposing sensitive data.",es:"Los atacantes acceden a archivos fuera de la raíz web en el firewall de aplicaciones de Fortinet, exponiendo datos sensibles.",no:"Angripere når filer utenfor web-roten på Fortinets web-brannmur, og avslører sensitive data."}},
+  {cve:"CVE-2026-145705",vendor:"Microsoft Windows",sev:"high",date:"2026-12-16",
+    type:{en:"Out-of-bounds read",es:"Lectura fuera de límites",no:"Lesing utenfor grenser"},
+    what:{en:"A Windows memory-read flaw being exploited in the wild to leak data or destabilise systems.",es:"Un fallo de lectura de memoria en Windows explotado para filtrar datos o desestabilizar sistemas.",no:"En Windows-minnelesefeil som utnyttes for å lekke data eller destabilisere systemer."}},
+  {cve:"CVE-2026-41225",vendor:"F5 BIG-IP",sev:"high",date:"2026-12-16",
+    type:{en:"Privileged API misuse",es:"Abuso de API privilegiada",no:"Misbruk av privilegert API"},
+    what:{en:"A privileged interface on F5's BIG-IP can be abused to gain control it was never meant to allow.",es:"Una interfaz privilegiada en BIG-IP de F5 puede abusarse para obtener un control que no debería permitir.",no:"Et privilegert grensesnitt på F5s BIG-IP kan misbrukes for å få kontroll det aldri skulle tillate."}},
+  {cve:"CVE-2026-58073",vendor:"Veeam Service Provider Console",sev:"crit",date:"2026-12-16",
+    type:{en:"Authentication bypass",es:"Evasión de autenticación",no:"Omgåelse av autentisering"},
+    what:{en:"Attackers log in to Veeam's backup-management console without valid credentials.",es:"Los atacantes inician sesión en la consola de gestión de copias de Veeam sin credenciales válidas.",no:"Angripere logger inn på Veeams konsoll for sikkerhetskopiering uten gyldige innloggingsdata."}},
+  {cve:"CVE-2025-29927",vendor:"Next.js",sev:"crit",date:"2026-12-16",
+    type:{en:"Authorization bypass",es:"Evasión de autorización",no:"Omgåelse av autorisasjon"},
+    what:{en:"A crafted header skips the login and permission checks in the middleware of Next.js web apps.",es:"Una cabecera manipulada salta las comprobaciones de login y permisos en el middleware de las apps Next.js.",no:"En manipulert header hopper over innloggings- og tilgangssjekkene i mellomlaget til Next.js-apper."}},
+  {cve:"CVE-2024-38474",vendor:"Apache HTTP Server",sev:"crit",date:"2026-12-16",
+    type:{en:"mod_rewrite flaw → RCE",es:"Fallo de mod_rewrite → RCE",no:"mod_rewrite-feil → RCE"},
+    what:{en:"A flaw in the Apache web server's URL rewriting can lead to server-side request forgery or code execution.",es:"Un fallo en la reescritura de URLs del servidor web Apache puede llevar a SSRF o ejecución de código.",no:"En feil i Apache-webserverens URL-omskriving kan føre til SSRF eller kjøring av kode."}},
+  {cve:"CVE-2026-146859",vendor:"Mitel MiCollab",sev:"crit",date:"2026-12-18",
+    type:{en:"OS command injection",es:"Inyección de comandos",no:"OS-kommandoinjeksjon"},
+    what:{en:"Attackers run operating-system commands on Mitel's collaboration server — one of several MiCollab flaws under active attack.",es:"Los atacantes ejecutan comandos del sistema en el servidor de colaboración de Mitel — uno de varios fallos de MiCollab bajo ataque.",no:"Angripere kjører operativsystem-kommandoer på Mitels samhandlingsserver — én av flere MiCollab-feil under aktivt angrep."}},
+  {cve:"CVE-2026-151754",vendor:"Barracuda Email Security Gateway",sev:"crit",date:"2026-12-17",
+    type:{en:"OS command injection",es:"Inyección de comandos",no:"OS-kommandoinjeksjon"},
+    what:{en:"Attackers run commands on Barracuda's email-security appliance, the gateway that guards company inboxes.",es:"Los atacantes ejecutan comandos en el appliance de seguridad de correo de Barracuda, que protege los buzones de la empresa.",no:"Angripere kjører kommandoer på Barracudas e-postsikkerhetsboks, portvokteren for bedriftens innbokser."}},
+  {cve:"CVE-2026-154269",vendor:"Drupal Core",sev:"high",date:"2026-12-17",
+    type:{en:"Missing authorization",es:"Falta de autorización",no:"Manglende autorisasjon"},
+    what:{en:"A missing permission check in the Drupal website platform lets users reach things they shouldn't.",es:"Una comprobación de permisos ausente en la plataforma Drupal deja a los usuarios acceder a lo que no deberían.",no:"En manglende tilgangssjekk i nettstedsplattformen Drupal lar brukere nå ting de ikke skulle."}},
+  {cve:"CVE-2026-133146",vendor:"Ping Identity PingAM",sev:"high",date:"2026-12-17",
+    type:{en:"Input validation",es:"Validación de entrada",no:"Inndatavalidering"},
+    what:{en:"An input-filtering gap in Ping Identity's access-management server is being exploited to slip past controls.",es:"Un hueco de filtrado de entradas en el servidor de gestión de accesos de Ping Identity se explota para esquivar controles.",no:"Et hull i inndatafiltreringen i Ping Identitys tilgangsstyringsserver utnyttes for å snike seg forbi kontroller."}}
+];
+/* active "being exploited" list: the inline SNAPSHOT, or kev.json when hosted */
+let KEV=SNAPSHOT, KEV_UPDATED=null;
+const txt=x=>x==null?'':(typeof x==='string'?x:(x[LANG]??x.en??''));
+function renderSnapshot(){
+  const rows=KEV.map(s=>{const sev=s.sev||'high';return `<tr class="live-row" data-id="${s.cve}" data-title="${escapeAttr(s.vendor)}" data-desc="${escapeAttr(txt(s.what))}">
+    <td><div class="vname">${s.vendor}</div><div class="vcve">${s.cve}</div></td>
+    <td style="color:var(--muted);font-size:12.5px">${txt(s.type)}</td>
+    <td><span class="sev ${sev}"><span class="d"></span>${t('filter.'+sev)}</span> <span class="kev">KEV</span></td>
+    <td style="color:var(--muted);font-size:12.5px">${s.date||''}</td>
+  </tr>`;}).join('');
+  const area=$('#snapshotArea'); if(area) area.innerHTML=`<div class="card"><table class="tbl"><thead>${headRow(['col.vuln','col.type','snap.status','snap.added'])}</thead><tbody>${rows}</tbody></table></div>`;
+  const chip=$('#snapChip'); if(chip) chip.textContent=KEV.length;
+  const u=$('#snapUpdated'); if(u && KEV_UPDATED){ u.textContent=t('snap.updatedPrefix')+' '+KEV_UPDATED; }
+}
+async function loadKevData(){
+  try{
+    const r=await fetch('kev.json',{cache:'no-store'});
+    if(!r.ok) return;
+    const j=await r.json();
+    if(j && Array.isArray(j.items) && j.items.length){
+      KEV=j.items; KEV_UPDATED=j.updated||null;
+      renderSnapshot(); renderTrending();
+    }
+  }catch(e){ /* keep the built-in snapshot */ }
+}
+
+function renderTools(){
+  $('#toolsGrid').innerHTML=RESOURCES.map(r=>`<a class="lcard rcard" href="${r.url}" target="_blank" rel="noopener noreferrer">
+    <div class="rtop"><span class="emoji">${r.emoji}</span><span class="rtag">${tr(r.tag)}</span></div>
+    <h3>${r.name}</h3><p>${tr(r.desc)}</p>
+    <span class="rlink">${t('tools.visit')} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+  </a>`).join('');
+}
+
+/* ---------- drawer ---------- */
+function openDrawer(cve){
+  const v=DATA.find(x=>x.cve===cve); if(!v) return;
+  const s=dangerScore(v), col=sevColor(s);
+  $('#dHeadMeta').innerHTML=`${sevPill(s)} ${v.kev?`<span class="kev" style="margin-left:6px">${t('d.exploited')}</span>`:''}`;
+  $('#dTitle').textContent=v.name;
+  $('#dSub').innerHTML=`<span class="vcve">${v.cve}</span> · ${tr(v.type)} · ${v.year}`;
+  $('#dScore').textContent=s.toFixed(1);
+  $('#dScore').style.color=col;
+  $('#dScoreBar').style.width=(s*10)+'%';
+  $('#dScoreBar').style.background=col;
+  const blk=(ic,cls,title,text,extra='')=>`<div class="block ${extra}"><div class="bt"><span class="ic ${cls}">${ic}</span>${title}</div><p>${text}</p></div>`;
+  $('#dBody').innerHTML=
+    blk('ℹ️','what',t('d.what'),tr(v.what))+
+    blk('🎯','affects',t('d.affects'),tr(v.affects))+
+    blk('⚔️','attack',t('d.attack'),tr(v.attack))+
+    blk('🛡️','protect',t('d.protect'),tr(v.protect))+
+    `<div class="block example"><div class="bt"><span class="ic example">💡</span>${t('d.example')}</div><p>${tr(v.example)}</p></div>`;
+  $('#overlay').classList.add('show');
+  $('#drawer').classList.add('show');
+}
+function closeDrawer(){ $('#overlay').classList.remove('show'); $('#drawer').classList.remove('show'); }
+
+/* ---------- live feed ---------- */
+let liveLoaded=false;
+async function loadLive(force){
+  if(liveLoaded && !force) return;
+  const area=$('#liveArea'), status=$('#liveStatus');
+  area.innerHTML=`<div class="notice info"><span class="spinner"></span><span>${t('live.loading')}</span></div>`;
+  status.textContent='';
+  const endpoints=[
+    'https://cve.circl.lu/api/last/24',
+    'https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=24'
+  ];
+  let items=null, src='';
+  for(const url of endpoints){
+    try{
+      const r=await fetch(url,{headers:{'Accept':'application/json'}});
+      if(!r.ok) continue;
+      const j=await r.json();
+      if(Array.isArray(j)){ items=normalizeCircl(j); src='CIRCL'; }
+      else if(j.vulnerabilities){ items=normalizeNvd(j.vulnerabilities); src='NVD'; }
+      if(items && items.length){ break; }
+    }catch(e){ /* try next */ }
+  }
+  if(items && items.length){
+    liveLoaded=true;
+    status.innerHTML=`✓ ${t('live.ok')} · ${src}`;
+    area.innerHTML=`<div class="card"><table class="tbl"><thead>${headRow(['col.vuln','col.sev','col.score','live.published'])}</thead><tbody>${
+      items.map(it=>`<tr class="live-row" data-desc="${escapeAttr(it.desc)}" data-id="${it.id}">
+        <td><div class="vname">${it.id}</div><div class="vcve" style="max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.desc)}</div></td>
+        <td>${it.score!=null?sevPill(it.score):'<span style="color:var(--muted)">—</span>'}</td>
+        <td>${it.score!=null?`<span class="score" style="color:${sevColor(it.score)}">${it.score.toFixed(1)}</span>`:'—'}</td>
+        <td style="color:var(--muted);font-size:12.5px">${it.date||'—'}</td>
+      </tr>`).join('')
+    }</tbody></table></div>`;
+  }else{
+    status.textContent='';
+    area.innerHTML=`<div class="notice info">ℹ️ ${t('live.offline')}</div>`;
+  }
+}
+function normalizeCircl(arr){
+  return arr.map(c=>{
+    const id=c.id||c.cveMetadata?.cveId||'CVE';
+    let desc='';
+    if(c.summary) desc=c.summary;
+    else if(c.containers?.cna?.descriptions?.[0]?.value) desc=c.containers.cna.descriptions[0].value;
+    let score=c.cvss ?? null;
+    if(score==null){ const m=c.containers?.cna?.metrics?.[0]; score=m?.cvssV3_1?.baseScore ?? m?.cvssV3_0?.baseScore ?? null; }
+    const date=(c.Published||c.cveMetadata?.datePublished||'').toString().slice(0,10);
+    return {id,desc:desc||'—',score:score!=null?Number(score):null,date};
+  }).filter(x=>x.id);
+}
+function normalizeNvd(arr){
+  return arr.map(w=>{
+    const c=w.cve; const id=c.id;
+    const desc=(c.descriptions||[]).find(d=>d.lang==='en')?.value||'—';
+    const m=c.metrics||{};
+    const mv=(m.cvssMetricV31||m.cvssMetricV30||m.cvssMetricV2||[])[0];
+    const score=mv?.cvssData?.baseScore ?? null;
+    const date=(c.published||'').slice(0,10);
+    return {id,desc,score:score!=null?Number(score):null,date};
+  });
+}
+function escapeHtml(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function escapeAttr(s){return escapeHtml(s).replace(/'/g,'&#39;');}
+
+/* ---------- navigation ---------- */
+function show(view){
+  VIEW=view;
+  $$('.nav a').forEach(a=>a.classList.toggle('active',a.dataset.view===view));
+  ['dashboard','vulns','trending','live','learn','tools','about'].forEach(v=>{
+    $('#view-'+v).classList.toggle('hidden',v!==view);
+  });
+  if(view==='live') loadLive(false);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ---------- theme ---------- */
+function applyTheme(){
+  document.body.dataset.theme=THEME;
+  document.documentElement.dataset.theme=THEME;
+  $('#sunIcon').classList.toggle('hidden',THEME==='dark');
+  $('#moonIcon').classList.toggle('hidden',THEME!=='dark');
+  // re-render colour-dependent bits
+  renderAll();
+}
+
+/* ---------- full re-render ---------- */
+function renderAll(){
+  applyI18n();
+  renderStats(); renderTrending(); renderDash(); renderVulns(); renderLearn(); renderTools(); renderSnapshot();
+  $('#dbcount').textContent=DATA.length;
+  if(liveLoaded) loadLive(true);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const navA=e.target.closest('.nav a'); if(navA && navA.dataset.view){ show(navA.dataset.view); return; }
+  const row=e.target.closest('tr[data-cve]'); if(row){ openDrawer(row.dataset.cve); return; }
+  const sc=e.target.closest('.tcard[data-snap]'); if(sc){ showLiveDetail(sc); return; }
+  const tc=e.target.closest('.tcard[data-cve]'); if(tc){ openDrawer(tc.dataset.cve); return; }
+  const lr=e.target.closest('.live-row'); if(lr){ showLiveDetail(lr); return; }
+});
+function showLiveDetail(lr){
+  // simple inline detail using drawer shell
+  const isSnap=!!lr.dataset.title;
+  $('#dHeadMeta').innerHTML=isSnap?`<span class="kev">${t('d.exploited')}</span>`:'';
+  $('#dTitle').textContent=lr.dataset.title||lr.dataset.id;
+  $('#dSub').innerHTML=`<span class="vcve">${lr.dataset.id}</span>${isSnap?'':` · <span class="vcve">${t('live.published')}</span>`}`;
+  $('#dScore').textContent='';
+  $('#dScoreBar').style.width='0%';
+  $('#dBody').innerHTML=`<div class="block"><div class="bt"><span class="ic what">ℹ️</span>${t('d.what')}</div><p>${lr.dataset.desc}</p></div>
+    <div class="block"><p style="color:var(--muted);font-size:13px">🔗 <a href="https://nvd.nist.gov/vuln/detail/${lr.dataset.id}" target="_blank" rel="noopener" style="color:var(--brand)">nvd.nist.gov/vuln/detail/${lr.dataset.id}</a></p></div>`;
+  $('#overlay').classList.add('show'); $('#drawer').classList.add('show');
+}
+
+$('#overlay').addEventListener('click',closeDrawer);
+$('#drawerClose').addEventListener('click',closeDrawer);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDrawer(); });
+
+$('#langSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  LANG=b.dataset.lang; localStorage.setItem('fm_lang',LANG);
+  $$('#langSeg button').forEach(x=>x.classList.toggle('on',x===b));
+  renderAll();
+});
+$('#themeBtn').addEventListener('click',()=>{
+  THEME=THEME==='dark'?'light':'dark'; localStorage.setItem('fm_theme',THEME); applyTheme();
+});
+$('#search').addEventListener('input',e=>{ SEARCH=e.target.value.trim().toLowerCase(); if(VIEW!=='vulns') show('vulns'); renderVulns(); });
+$('#filters').addEventListener('click',e=>{
+  const b=e.target.closest('.fbtn'); if(!b) return;
+  FILTER=b.dataset.sev; $$('#filters .fbtn').forEach(x=>x.classList.toggle('on',x===b)); renderVulns();
+});
+$('#refreshLive').addEventListener('click',()=>loadLive(true));
+
+/* ---------- init ---------- */
+$$('#langSeg button').forEach(x=>x.classList.toggle('on',x.dataset.lang===LANG));
+applyTheme();        // also calls renderAll()
+show('dashboard');
+loadKevData();       // use kev.json (daily auto-updated) when hosted; else the built-in snapshot
+</script>
+</body>
+</html>

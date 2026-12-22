@@ -1,0 +1,118 @@
+{
+  "updated": "2026-12-21",
+  "source": "CISA Known Exploited Vulnerabilities (KEV) catalog",
+  "items": [
+    {
+      "cve": "CVE-2026-155117",
+      "vendor": "Mitel MiCollab",
+      "type": "Untrusted Search Path",
+      "sev": "high",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains an untrusted search path vulnerability in the NuPoint Unified Messaging (NPM) component that could allow an authenticated local attacker to execute arbitrary commands with elevated privileges due to improper validation of externally supplied configuration files."
+    },
+    {
+      "cve": "CVE-2026-155112",
+      "vendor": "Mitel MiCollab",
+      "type": "OS Command Injection",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated attacker to execute arbitrary commands within the context of the system due to insufficient parameter sanitization. Successful exploitation could allow the attacker to achieve remote code execution, impacting the confidentiality, integrity, and availability of the system."
+    },
+    {
+      "cve": "CVE-2026-155111",
+      "vendor": "Mitel MiCollab",
+      "type": "Initialization of a Resource with an Insecure Default",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains an initialization of a resource with an insecure default vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an unauthenticated attacker to execute pre-staged malicious content due to an insecure web server configuration. Successful exploitation could allow arbitrary code execution in the context of the web server, potentially resulting in access to sensitive information, modification of system configuration and application data, and disruption of services."
+    },
+    {
+      "cve": "CVE-2026-152079",
+      "vendor": "Acronis Backup",
+      "type": "OS Command Injection",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Acronis Backup plugin for cPanel & WHM contains an OS command injection vulnerability that allows for local privilege escalation."
+    },
+    {
+      "cve": "CVE-2026-152070",
+      "vendor": "Acronis Backup",
+      "type": "Improper Authorization",
+      "sev": "high",
+      "date": "2026-12-18",
+      "what": "Acronis Backup plugin for cPanel & WHM contains an improper authorization vulnerability in the system log collectioon that allows for local privilege escalation."
+    },
+    {
+      "cve": "CVE-2026-146888",
+      "vendor": "Mitel MiCollab",
+      "type": "OS Command Injection",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains an OS command injection vulnerability that could allow an unauthenticated remote attacker to execute arbitrary commands on the affected system due to insufficient validation of attacker-controlled input."
+    },
+    {
+      "cve": "CVE-2026-146879",
+      "vendor": "Mitel MiCollab",
+      "type": "Use of Hard-coded Credentials",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains a use of hard-coded credentials vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an unauthenticated remote attacker to gain unauthorized access to conferencing functionality due to embedded service account credentials. Successful exploitation could allow an attacker to create and schedule conferences, resulting in unauthorized use of conferencing resources and access to conference metadata."
+    },
+    {
+      "cve": "CVE-2026-146868",
+      "vendor": "Mitel MiCollab and MiVoice",
+      "type": "Unrestricted Upload of File with Dangerous Type",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) contain an unrestricted upload of file with dangerous type vulnerability in the MiCollab Client Service component that could allow an authenticated remote attacker to upload a specially crafted file due to insufficient validation of uploaded content. Successful exploitation could allow arbitrary code execution in the context of the web server, potentially resulting in unauthorized access to sensitive information, modification of system configuration and application data, and disruption of services."
+    },
+    {
+      "cve": "CVE-2026-146859",
+      "vendor": "Mitel MiCollab",
+      "type": "OS Command Injection",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated remote attacker with administrative privileges to execute arbitrary commands within the context of the system due to improper handling of user-controlled input. Successful exploitation could allow remote code execution, potentially impacting the confidentiality, integrity, and availability of the system."
+    },
+    {
+      "cve": "CVE-2026-146857",
+      "vendor": "Mitel MiCollab",
+      "type": "SQL Injection",
+      "sev": "crit",
+      "date": "2026-12-18",
+      "what": "Mitel MiCollab contains a SQL injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated remote attacker with administrative privileges to conduct a SQL injection attack due to insufficient input validation. Successful exploitation could allow an attacker to execute arbitrary operating system commands, potentially impacting the confidentiality, integrity, and availability of the system."
+    },
+    {
+      "cve": "CVE-2026-154269",
+      "vendor": "Drupal Core",
+      "type": "Missing Authorization",
+      "sev": "high",
+      "date": "2026-12-17",
+      "what": "Drupal Core contains a missing authorization vulnerability in the JSON:API component that does not sufficiently enforce access restrictions on certain data and values. An unauthenticated remote attacker could exploit this vulnerability to access and disclose information that should otherwise be restricted."
+    },
+    {
+      "cve": "CVE-2026-151754",
+      "vendor": "Barracuda Networks Email Security Gateway (ESG)",
+      "type": "Barracuda Email Security Gateway OS Command Injection",
+      "sev": "crit",
+      "date": "2026-12-17",
+      "what": "Barracuda Email Security Gateway (ESG) contains an OS command injection vulnerability that allows an unauthenticated remote attacker with access to the web interface to execute arbitrary operating system commands. Successful exploitation may result in root-level access to the appliance."
+    },
+    {
+      "cve": "CVE-2026-133146",
+      "vendor": "Ping Identity PingAM",
+      "type": "Incomplete List of Disallowed Inputs",
+      "sev": "high",
+      "date": "2026-12-17",
+      "what": "Ping Identity PingAM contains an incomplete list of disallowed inputs vulnerability that could allow an attacker to register a username matching a reserved identity and gain temporary, unintended elevated access. The issue affects default, unhardened self-hosted deployments when self-service registration is exposed in the top-level realm, including certain deployments using PingIDM or ForgeOps."
+    },
+    {
+      "cve": "CVE-2026-86934",
+      "vendor": "Claris FileMaker Server",
+      "type": "Authorization Bypass Through User-Controlled Key",
+      "sev": "high",
+      "date": "2026-12-16",
+      "what": "Claris FileMaker Server contains an authorization bypass vulnerability that could allow a request containing an extended privilege header to bypass the disabled Custom Web Publishing with XML setting and access the XML Web Publishing interface."
+    }
+  ]
+}
