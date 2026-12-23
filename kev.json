@@ -1,7 +1,23 @@
 {
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "source": "CISA Known Exploited Vulnerabilities (KEV) catalog",
   "items": [
+    {
+      "cve": "CVE-2026-145459",
+      "vendor": "Apple iOS and iPadOS",
+      "type": "SQL Injection",
+      "sev": "crit",
+      "date": "2026-12-22",
+      "what": "Apple iOS and iPadOS contain a SQL injection vulnerability in MobileBackup in which processing a maliciously crafted SQLite database during backup may lead to arbitrary code execution."
+    },
+    {
+      "cve": "CVE-2026-138442",
+      "vendor": "ServiceNow AI Platform",
+      "type": "Unsafe Reflection",
+      "sev": "high",
+      "date": "2026-12-22",
+      "what": "ServiceNow AI Platform contains a use of externally-controlled input to select classes or code (“unsafe reflection”) vulnerability that allows an unauthenticated remote attacker to bypass script sandbox restrictions and execute arbitrary code on an affected instance."
+    },
     {
       "cve": "CVE-2026-155117",
       "vendor": "Mitel MiCollab",
@@ -97,22 +113,6 @@
       "sev": "crit",
       "date": "2026-12-17",
       "what": "Barracuda Email Security Gateway (ESG) contains an OS command injection vulnerability that allows an unauthenticated remote attacker with access to the web interface to execute arbitrary operating system commands. Successful exploitation may result in root-level access to the appliance."
-    },
-    {
-      "cve": "CVE-2026-133146",
-      "vendor": "Ping Identity PingAM",
-      "type": "Incomplete List of Disallowed Inputs",
-      "sev": "high",
-      "date": "2026-12-17",
-      "what": "Ping Identity PingAM contains an incomplete list of disallowed inputs vulnerability that could allow an attacker to register a username matching a reserved identity and gain temporary, unintended elevated access. The issue affects default, unhardened self-hosted deployments when self-service registration is exposed in the top-level realm, including certain deployments using PingIDM or ForgeOps."
-    },
-    {
-      "cve": "CVE-2026-86934",
-      "vendor": "Claris FileMaker Server",
-      "type": "Authorization Bypass Through User-Controlled Key",
-      "sev": "high",
-      "date": "2026-12-16",
-      "what": "Claris FileMaker Server contains an authorization bypass vulnerability that could allow a request containing an extended privilege header to bypass the disabled Custom Web Publishing with XML setting and access the XML Web Publishing interface."
     }
   ]
 }
