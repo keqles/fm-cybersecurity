@@ -1,7 +1,39 @@
 {
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "source": "CISA Known Exploited Vulnerabilities (KEV) catalog",
   "items": [
+    {
+      "cve": "CVE-2026-156442",
+      "vendor": "Quantum CatDV",
+      "type": "Server Improper Neutralization of Special Elements used in an SQL Command",
+      "sev": "high",
+      "date": "2026-12-23",
+      "what": "Quantum CatDV Server contains an improper neutralization of special elements used in an SQL command vulnerability that allows a highly privileged authenticated user to impact application confidentiality and integrity over the network."
+    },
+    {
+      "cve": "CVE-2026-156441",
+      "vendor": "Quantum CatDV",
+      "type": "Server Missing Authentication for Critical Function",
+      "sev": "high",
+      "date": "2026-12-23",
+      "what": "Quantum CatDV Server contains a missing authentication for critical function vulnerability that allows a remote unauthenticated attacker to create a user account, including an administrator account, and use the account to obtain authenticated access to the application."
+    },
+    {
+      "cve": "CVE-2026-144980",
+      "vendor": "Six Apart Movable Type",
+      "type": "Observable Discrepancy",
+      "sev": "high",
+      "date": "2026-12-23",
+      "what": "Six Apart Movable Type contains an observable discrepancy vulnerability in its Data API that allows a remote, unauthenticated attacker to obtain sensitive information through list endpoints."
+    },
+    {
+      "cve": "CVE-2026-125615",
+      "vendor": "Six Apart Movable Type",
+      "type": "OS Command Injection",
+      "sev": "crit",
+      "date": "2026-12-23",
+      "what": "Six Apart Movable Type contains an OS command injection vulnerability in mt-wizard.cgi that allows an unauthenticated remote attacker to execute arbitrary operating system commands by sending a specially crafted request."
+    },
     {
       "cve": "CVE-2026-145459",
       "vendor": "Apple iOS and iPadOS",
@@ -81,38 +113,6 @@
       "sev": "crit",
       "date": "2026-12-18",
       "what": "Mitel MiCollab and MiVoice Business Solution Virtual Instance (MiVB SVI) contain an unrestricted upload of file with dangerous type vulnerability in the MiCollab Client Service component that could allow an authenticated remote attacker to upload a specially crafted file due to insufficient validation of uploaded content. Successful exploitation could allow arbitrary code execution in the context of the web server, potentially resulting in unauthorized access to sensitive information, modification of system configuration and application data, and disruption of services."
-    },
-    {
-      "cve": "CVE-2026-146859",
-      "vendor": "Mitel MiCollab",
-      "type": "OS Command Injection",
-      "sev": "crit",
-      "date": "2026-12-18",
-      "what": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated remote attacker with administrative privileges to execute arbitrary commands within the context of the system due to improper handling of user-controlled input. Successful exploitation could allow remote code execution, potentially impacting the confidentiality, integrity, and availability of the system."
-    },
-    {
-      "cve": "CVE-2026-146857",
-      "vendor": "Mitel MiCollab",
-      "type": "SQL Injection",
-      "sev": "crit",
-      "date": "2026-12-18",
-      "what": "Mitel MiCollab contains a SQL injection vulnerability in the Audio, Web and Video Conferencing (AWV) component that could allow an authenticated remote attacker with administrative privileges to conduct a SQL injection attack due to insufficient input validation. Successful exploitation could allow an attacker to execute arbitrary operating system commands, potentially impacting the confidentiality, integrity, and availability of the system."
-    },
-    {
-      "cve": "CVE-2026-154269",
-      "vendor": "Drupal Core",
-      "type": "Missing Authorization",
-      "sev": "high",
-      "date": "2026-12-17",
-      "what": "Drupal Core contains a missing authorization vulnerability in the JSON:API component that does not sufficiently enforce access restrictions on certain data and values. An unauthenticated remote attacker could exploit this vulnerability to access and disclose information that should otherwise be restricted."
-    },
-    {
-      "cve": "CVE-2026-151754",
-      "vendor": "Barracuda Networks Email Security Gateway (ESG)",
-      "type": "Barracuda Email Security Gateway OS Command Injection",
-      "sev": "crit",
-      "date": "2026-12-17",
-      "what": "Barracuda Email Security Gateway (ESG) contains an OS command injection vulnerability that allows an unauthenticated remote attacker with access to the web interface to execute arbitrary operating system commands. Successful exploitation may result in root-level access to the appliance."
     }
   ]
 }
